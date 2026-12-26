@@ -1,0 +1,38 @@
+name: 매주 답변 갱신
+
+# 측정은 일요일(한국 시간). 월~수 오전 10시 30분에 확인하고, 이미 받았으면 바로 끝난다
+on:
+  schedule:
+    - cron: "30 1 * * 1-3"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: weekly
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: 새 측정 주 확인하고 받기
+        run: node scripts/weekly.ts
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+      - id: diff
+        run: git diff --quiet -- data || echo "changed=1" >> "$GITHUB_OUTPUT"
+      # 새 데이터로 테스트와 빌드가 되는지 본 다음에만 올린다
+      - if: steps.diff.outputs.changed
+        run: npm ci && npm test && npm run build
+      - if: steps.diff.outputs.changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "GenRank.com 새 측정 주 반영" -- data
+          git push

@@ -1,0 +1,171 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Motion } from "../public/motion.js";
+import { CARS, carOf } from "../lib/cars";
+import { LONG, Practice } from "../lib/practice";
+import { causes, compare, NAME, toRun, type Kind, type Mark, type Run, type Trip } from "../lib/ride";
+import { loadTrips, removeTrip, saveTrip } from "../lib/trips";
+import Seat from "./Seat";
+import Strip from "./Strip";
+
+type Step = "home" | "setup" | "ride" | "result" | "card";
+type Sensor = typeof DeviceMotionEvent & { requestPermission?: () => Promise<string> };
+const xyz = (v: DeviceMotionEventAcceleration | null) => (v && v.x != null && v.y != null && v.z != null ? [v.x, v.y, v.z] : null);
+const minutes = (s: number) => (s < 60 ? `${Math.round(s)}초` : `${Math.floor(s / 60)}분 ${Math.round(s % 60)}초`);
+const Dots = ({ n }: { n: number }) => <span className="dots" aria-hidden="true">{Array.from({ length: Math.min(n, 8) }, (_, i) => <i key={i} />)}</span>;
+/** 가장 많았던 움직임에 맞춰 두 번째 주행에서 바꿀 것 */
+const CHANGE: Record<Kind | "none", { go: string; after: string; ask: string }> = {
+  brake: { go: "회생제동 낮추고 다시 달리기", after: "낮춘 뒤", ask: "회생제동을\n낮춰주세요" },
+  go: { go: "천천히 출발하며 다시 달리기", after: "천천히 간 뒤", ask: "조금만 천천히\n출발해주세요" },
+  curve: { go: "커브를 천천히 돌며 다시 달리기", after: "천천히 돈 뒤", ask: "커브는 조금만\n천천히 돌아주세요" },
+  bump: { go: "방지턱을 천천히 넘으며 다시 달리기", after: "천천히 넘은 뒤", ask: "방지턱은 조금만\n천천히 넘어주세요" },
+  none: { go: "같은 길 한 번 더 달리기", after: "두 번째", ask: "잠깐 쉬었다\n가주세요" },
+};
+const topOf = (run: Run): Kind | "none" => causes(run)[0]?.[0] ?? "none";
+
+export default function Ride({ first, children }: { first?: string; children?: ReactNode }) {
+  const [step, setStep] = useState<Step>("home");
+  const [trip, setTrip] = useState<Trip | null>(null);
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [car, setCar] = useState(first ?? "");
+  const [note, setNote] = useState("");
+  const [, draw] = useState(0);
+  const live = useRef<{ practice?: Practice; motion: Motion; marks: Mark[]; t0: number; seen: number; trip: Trip; off: () => void } | null>(null);
+
+  useEffect(() => { setTrips(loadTrips()); return () => live.current?.off(); }, []);
+  const show = (s: Step, message = "") => { setStep(s); setNote(message); setTrips(loadTrips()); scrollTo(0, 0); };
+  const now = () => (performance.now() - live.current!.t0) / 1000;
+
+  /** 지금까지 잰 것을 기록으로. 중간에 화면이 닫혀도 남도록 달리는 동안에도 부른다 */
+  function keep() {
+    const l = live.current!, sec = Math.min(now(), l.practice ? LONG : Infinity);
+    const next = { ...l.trip, runs: [...l.trip.runs, toRun(l.motion, l.marks, +sec.toFixed(1))] };
+    return { next, ok: next.practice || saveTrip(next) };
+  }
+  function finish() {
+    const l = live.current; if (!l) return;
+    l.off();
+    if (!l.practice && l.motion.samples.length < 20) { live.current = null; return show(l.trip.runs.length ? "result" : "setup", "센서 신호를 받지 못했어요. 휴대폰 브라우저에서 다시 열어주세요."); }
+    const { next, ok } = keep(); live.current = null; setTrip(next);
+    show(next.runs.length > 1 ? "card" : "result", ok ? "" : "휴대폰에 저장하지 못했어요. 이 화면을 닫으면 기록이 사라져요.");
+  }
+  function begin(to: Trip) {
+    live.current?.off();
+    const practice = to.practice ? new Practice(to.runs.length > 0) : undefined, motion = practice?.motion ?? new Motion();
+    let frame = 0, timer: ReturnType<typeof setInterval> | undefined, lock: WakeLockSentinel | undefined, on = true;
+    const awake = () => navigator.wakeLock?.request("screen").then((l) => { if (on) lock = l; else l.release(); }).catch(() => {});
+    const feel = (e: DeviceMotionEvent) => { const g = xyz(e.accelerationIncludingGravity); if (!g || !live.current) return; live.current.seen = performance.now(); motion.feed(now(), xyz(e.acceleration), g); };
+    const look = () => { if (document.hidden) { if (motion.samples.length > 20) keep(); } else awake(); };
+    live.current = { practice, motion, marks: [], t0: performance.now(), seen: 0, trip: to, off: () => { on = false; cancelAnimationFrame(frame); clearInterval(timer); removeEventListener("devicemotion", feel); document.removeEventListener("visibilitychange", look); lock?.release(); } };
+    if (practice) {
+      const tick = () => { if (!on) return; const t = now(); practice.to(t); if (t >= LONG) return finish(); draw((n) => n + 1); frame = requestAnimationFrame(tick); };
+      frame = requestAnimationFrame(tick);
+    } else {
+      let n = 0; awake(); addEventListener("devicemotion", feel); document.addEventListener("visibilitychange", look);
+      timer = setInterval(() => { draw((v) => v + 1); if (++n % 50 === 0 && motion.samples.length > 20) keep(); }, 200);
+    }
+    setTrip(to); show("ride");
+  }
+  const practice = () => begin({ id: "practice", car: "연습 주행", at: new Date().toISOString(), practice: true, runs: [] });
+  async function real(to?: Trip) {
+    const back = to ? "result" : "setup", ask = (window.DeviceMotionEvent as Sensor | undefined)?.requestPermission;
+    if (!window.isSecureContext || !window.DeviceMotionEvent) return show(back, "이 기기에서는 움직임 센서를 쓸 수 없어요. 휴대폰에서 열어주세요.");
+    try { if (ask && (await ask.call(window.DeviceMotionEvent)) !== "granted") return show(back, "움직임 권한이 꺼져 있어요. 브라우저를 완전히 닫았다 열고 '허용'을 눌러주세요."); }
+    catch { return show(back, "움직임 권한을 묻지 못했어요. 버튼을 한 번 더 눌러주세요."); }
+    begin(to ?? { id: String(Date.now()), car: car || "이름 없는 차", at: new Date().toISOString(), runs: [] });
+  }
+  function press() {
+    const l = live.current; if (!l) return;
+    const t = +now().toFixed(2); l.practice?.to(t); l.motion.tapped(t);
+    l.marks.push({ t, before: (l.motion.before(t) as Kind | undefined) ?? null }); navigator.vibrate?.(30); draw((n) => n + 1);
+  }
+
+  if (step === "ride" && live.current) {
+    const l = live.current, t = now(), second = l.trip.runs.length > 0, lost = !l.practice && t > 2 && performance.now() - l.seen > 2000;
+    const line = l.motion.samples.slice(l.practice ? 0 : -210).map((s): [number, number] => [s[0], s[1]]);
+    return (
+      <main className={`page ${l.practice ? "" : "real"}`}>
+        <h1>{second ? <>같은 길 한 번 더.<br />울렁이면 누르세요</> : <>뒷자리에 앉았어요.<br />울렁이면 누르세요</>}</h1>
+        {l.practice && <Seat force={l.motion.long} road={t * 1.6} />}
+        <Strip line={line} marks={l.marks} from={l.practice ? 0 : Math.max(0, t - 20)} to={l.practice ? LONG : Math.max(20, t)} />
+        {!l.practice && <p className="now" role="status">{lost ? "센서 신호가 없어요. 휴대폰 브라우저에서 열었는지 확인해주세요." : l.motion.tilt > 40 ? "휴대폰이 많이 기울었어요. 화면을 위로 놓아주세요." : `${minutes(t)} 재는 중`}</p>}
+        <button type="button" className="push" onPointerDown={press} onKeyDown={(e) => { if (!e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); press(); } }}><b>울렁</b><span>{l.marks.length}번 눌렀어요</span></button>
+        <button type="button" className="plain" onClick={finish}>{l.practice ? "여기서 내리기" : "도착했어요"}</button>
+      </main>
+    );
+  }
+
+  if (step === "setup") return (
+    <main className="page">
+      <h1>출발하기 전에<br />휴대폰을 놓아주세요</h1>
+      <label className="field">오늘 타는 차<input list="cars" value={car} onChange={(e) => setCar(e.target.value)} placeholder="예: EV3" maxLength={30} /></label>
+      <datalist id="cars">{CARS.map((c) => <option key={c.id} value={c.name} />)}</datalist>
+      <svg className="place" viewBox="0 0 358 150" role="img" aria-label="휴대폰 화면은 위로, 윗부분은 차 앞쪽으로 놓은 그림">
+        <path d="M30 128Q30 28 62 28H296Q328 28 328 128Z" fill="var(--bag)" stroke="var(--ink)" strokeWidth="3" />
+        <rect x="156" y="48" width="46" height="84" rx="8" fill="var(--ink)" /><rect x="161" y="57" width="36" height="64" fill="var(--sick)" />
+        <path d="M179 42V8M169 18L179 6 189 18" fill="none" stroke="var(--ink)" strokeWidth="4" /><text x="198" y="21">차 앞쪽</text>
+      </svg>
+      <ol className="steps"><li><b>운전자는 쓰면 안 돼요.</b> 뒷자리에 탄 사람이 눌러요.</li><li>화면은 위로, 휴대폰 윗부분은 차 앞쪽으로 놓아요. 무릎이나 옆자리면 돼요.</li><li>화면을 계속 보면 더 울렁여요. 창밖을 보다가 울렁일 때만 누르세요.</li></ol>
+      <p className="alert" role="alert">{note}</p>
+      <button type="button" className="go" onClick={() => real()}>출발</button>
+      <button type="button" className="plain" onClick={() => show("home")}>돌아가기</button>
+    </main>
+  );
+
+  if (step === "result" && trip) {
+    const run = trip.runs[0], n = run.marks.length, list = causes(run), top = topOf(run), k = list[0]?.[1] ?? 0, known = carOf(CARS.find((c) => c.name === trip.car)?.id);
+    return (
+      <main className="page">
+        <h1>{!n ? <>한 번도<br />울렁이지 않았어요</> : top === "none" ? <>{n}번 울렁였는데<br />큰 움직임은 없었어요</> : <>울렁 {n}번 중 {k}번이<br />{NAME[top]}였어요</>}</h1>
+        <p className="who">{trip.car}, {minutes(run.seconds)}</p>
+        <Strip line={run.line} marks={run.marks} to={run.seconds} />
+        {n > 0 && <ul className="ways">{list.map(([kind, c]) => <li key={kind}><span>{NAME[kind]}</span><span>{c}번</span><Dots n={c} /></li>)}{run.marks.some((m) => !m.before) && <li><span>큰 움직임 없음</span><span>{run.marks.filter((m) => !m.before).length}번</span></li>}</ul>}
+        {top === "brake" ? <div className="tip"><p><b>가속 페달에서 발만 떼도 차가 줄어드는 게 회생제동이에요.</b> 전기차는 이 세기를 낮출 수 있어요.</p>
+          {trip.practice ? <p>현대·기아 전기차 7종은 오른쪽 패들을 한 번 당기면 한 단계 내려가요.</p> : known?.manual ? <p>{known.name}: 운전자가 오른쪽 패들을 짧게 한 번 당기면 한 단계 내려가요. {known.manual.hold}<br /><a href={known.manual.url}>{known.maker} 설명서 보기</a></p> : <p>이 차의 방법은 확인하지 못했어요. 시승 직원에게 &ldquo;회생제동을 한 단계 낮춰주세요&rdquo;라고 말해보세요.</p>}</div>
+          : <p className="tip">{n ? "운전하는 분께 부탁하고 같은 길을 다시 달려 비교해보세요." : "멀미는 늦게 오기도 해요. 더 오래 달려보면 확실해져요."}</p>}
+        <p className="alert" role="alert">{note}</p>
+        <button type="button" className="go" onClick={() => (trip.practice ? begin(trip) : real({ ...trip, runs: [run] }))}>{CHANGE[top].go}</button>
+        <button type="button" className="plain" onClick={() => show("home")}>첫 화면으로</button>
+        <p className="small">누르기 전 4초 동안의 움직임 중 세고 가까운 것을 골랐어요. 울렁인 원인이라고 단정할 수는 없어요.{trip.practice ? " 이 길은 연습용으로 만든 거예요." : " 두 번째는 이미 속이 불편할 수 있으니 쉬었다 타세요."}</p>
+      </main>
+    );
+  }
+
+  if (step === "card" && trip && trip.runs[1]) {
+    const [a, b] = trip.runs, c = compare(a, b), change = CHANGE[topOf(a)], unit = c.perTen ? "10분에 " : "";
+    const ask = c.result === "less" ? change.ask : c.result === "apart" ? "비슷한 시간 동안\n다시 달려주세요" : c.result === "same" ? "바꿔도\n비슷했어요" : "이 방법은\n안 맞았어요";
+    const text = `[울렁] ${trip.car} 뒷자리에서 울렁인 횟수: 처음 ${unit}${c.x}번, ${change.after} ${unit}${c.y}번. ${ask.replace("\n", " ")}${trip.practice ? " (연습 주행)" : ""}`;
+    const send = async () => {
+      try { if (navigator.share) await navigator.share({ text, url: location.origin }); else { await navigator.clipboard.writeText(`${text} ${location.origin}`); setNote("글을 복사했어요. 메시지에 붙여넣으세요."); } }
+      catch (e) { if ((e as Error).name !== "AbortError") setNote("보내지 못했어요. 이 화면을 캡처해 보내주세요."); }
+    };
+    return (
+      <main className="page">
+        <h1>{c.result === "less" ? <>바꾸니까<br />덜 울렁였어요</> : c.result === "apart" ? <>잰 시간이 달라서<br />비교하기 일러요</> : c.result === "same" ? <>바꿔도<br />거의 그대로였어요</> : <>바꿨는데<br />더 울렁였어요</>}</h1>
+        <section className="bag"><p className="to">운전하는 분께</p><h2>{ask.split("\n").map((s) => <span key={s}>{s}</span>)}</h2>
+          <p>{trip.car} 뒷자리에서 같은 길을 두 번 달렸어요.</p>
+          <dl><dt>처음</dt><dd>{c.result === "apart" && `${minutes(a.seconds)} 동안 `}{unit}{c.x}번 <Dots n={Math.round(c.x)} /></dd><dt>{change.after}</dt><dd>{c.result === "apart" && `${minutes(b.seconds)} 동안 `}{unit}{c.y}번 <Dots n={Math.round(c.y)} /></dd></dl>
+          {topOf(a) === "brake" && c.softer !== null && <p>{c.softer >= 10 ? `차가 줄어드는 세기도 ${c.softer}% 약해졌어요.` : "차가 줄어드는 세기는 거의 그대로였어요. 설정이 바뀌었는지 확인해보세요."}</p>}</section>
+        <button type="button" className="go" onClick={send}>운전자에게 보내기</button>
+        <button type="button" className="plain" onClick={() => show("home")}>{trip.practice ? "진짜 차에서 재보기" : "다른 차 재기"}</button>
+        <p className="small" role="status">{note || (trip.practice ? "연습 주행으로 만든 예시예요." : "이 휴대폰에 저장했어요. 한 번씩 잰 결과라 우연일 수도 있어요.")}</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="page">
+      <h1>{first ? <>{first} 뒷자리,<br />울렁이면 누르세요</> : <>전기차 뒷자리,<br />울렁이면 누르세요</>}</h1>
+      <Seat /><Strip line={[]} marks={[]} to={LONG} />
+      <button type="button" className="push" onClick={practice}><b>출발</b><span>차 없이 20초 연습 주행</span></button>
+      <button type="button" className="go" onClick={() => show("setup")}>시승차에서 진짜로 재기</button>
+      {trips.length > 0 && <section className="mine"><h2>내가 재본 차</h2><ul>{trips.map((t) => (
+        <li key={t.id}><button type="button" onClick={() => { setTrip(t); show(t.runs.length > 1 ? "card" : "result"); }}><b>{t.car}</b><span>{t.runs.map((r) => `${r.marks.length}번`).join(" → ")}, {new Date(t.at).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })}</span></button>
+          <button type="button" className="x" aria-label={`${t.car} 기록 지우기`} onClick={() => { if (confirm(`${t.car} 기록을 지울까요?`)) { removeTrip(t.id); setTrips(loadTrips()); } }}>지우기</button></li>))}</ul></section>}
+      {children}
+      <Link className="more" href="/how">어떻게 재나요?</Link>
+    </main>
+  );
+}

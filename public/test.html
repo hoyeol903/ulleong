@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>울렁 센서 시험판</title>
+<style>
+:root { --seat:#d5dfda; --ink:#16322b; --mid:#4b645c; --bag:#fbfcfa; --sick:#cfe03a; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--seat); color:var(--ink); font:17px/1.55 "Apple SD Gothic Neo","Noto Sans KR",sans-serif; word-break:keep-all; overscroll-behavior:none; }
+main { max-width:440px; margin:0 auto; padding:18px 16px 32px; }
+h1 { margin:0 0 12px; font-size:27px; line-height:1.3; }
+p { margin:0 0 10px; } ol { margin:0 0 14px; padding-left:1.3em; } li { margin:4px 0; }
+button { font:inherit; font-weight:700; color:inherit; border:0; border-radius:0; width:100%; min-height:54px; margin-top:10px; background:var(--bag); touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+button:disabled { opacity:.45; }
+button:focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+.dark { background:var(--ink); color:var(--bag); }
+.push { min-height:170px; background:var(--sick); font-size:40px; } .push:active,.two button:active { background:var(--ink); color:var(--sick); }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .two button { min-height:84px; }
+svg { display:block; width:100%; background:var(--bag); }
+svg text { font-size:17px; font-weight:700; fill:var(--mid); }
+.now { min-height:1.6em; margin:10px 0 0; font-weight:700; }
+label { display:flex; gap:10px; align-items:center; min-height:48px; } input { width:24px; height:24px; accent-color:var(--ink); }
+dl { display:grid; grid-template-columns:1fr auto; gap:8px 14px; margin:14px 0; } dt,dd { margin:0; } dd { font-weight:700; text-align:right; }
+.small { color:var(--mid); font-size:16px; }
+</style>
+<main id="app"></main>
+<script type="module">
+import { Motion, agree } from "/motion.js";
+const app = document.getElementById("app"), $ = id => document.getElementById(id), KEY = "ulleong.test";
+const NAME = { brake:"감속", go:"가속", curve:"커브", bump:"방지턱" };
+let m, t0, sick, said, speeds, gaps, lock, watch, timer, seenAt, hidden;
+const now = () => (performance.now()-t0)/1000;
+const clock = s => `${Math.floor(s/60)}분 ${Math.floor(s%60)}초`;
+const xyz = v => v && v.x !== null && v.x !== undefined ? [v.x, v.y, v.z] : null;
+
+function onMotion(e) { const g = xyz(e.accelerationIncludingGravity); if (!g) return; seenAt = performance.now(); m.feed(now(), xyz(e.acceleration), g); }
+const awake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch { /* 안 되면 안내 글로 대신한다 */ } };
+document.addEventListener("visibilitychange", () => {
+  if (!timer) return;
+  if (document.hidden) { hidden = now(); save(); } else { if (hidden !== undefined) gaps.push([hidden, now()].map(v => +v.toFixed(1))); hidden = undefined; awake(); }
+});
+const data = () => ({ made: new Date().toISOString(), phone: navigator.userAgent, seconds: Math.round(m.samples.at(-1)?.[0] ?? 0), columns: ["초","앞뒤","좌우","위아래"], samples: m.samples, events: m.events, sick, said, speeds, gaps });
+function save() { try { localStorage.setItem(KEY, JSON.stringify(data())); return true; } catch { return false; } }
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+
+function home(message = "") {
+  const old = load();
+  app.innerHTML = `<h1>울렁 센서 시험판</h1><p>차의 감속을 휴대폰이 제대로 잡는지 보는 시험이에요. 10분쯤 재면 돼요.</p>
+  <ol><li><b>뒷자리나 조수석에 탄 사람만</b> 쓰세요. 운전하면서 쓰면 안 돼요.</li><li>휴대폰을 옆 좌석이나 허벅지에 <b>화면이 위로</b> 오게 놓으세요.</li><li>휴대폰 <b>윗부분이 차 앞쪽</b>을 보게 하세요. 재는 동안 돌리지 마세요.</li><li>차가 줄거나 빨라지는 걸 느낄 때마다 <b>감속</b>, <b>가속</b>을 눌러주세요. 10번 이상 눌러야 판단할 수 있어요.</li></ol>
+  <label><input type="checkbox" id="gps" checked>차 속도도 재서 비교하기</label>
+  <p class="small">위치 권한을 물어봐요. 속도만 기록하고 어디였는지는 저장하지 않아요. 기록은 직접 보내기 전까지 이 휴대폰에만 있어요.</p>
+  <p role="alert">${message}</p><button class="dark" id="go">재기 시작</button>${old ? '<button id="old">지난 기록 보기</button>' : ""}`;
+  $("go").onclick = start; if (old) $("old").onclick = () => done(old);
+}
+async function start() {
+  $("go").disabled = true;
+  if (!window.isSecureContext || !window.DeviceMotionEvent) return home("이 주소나 기기에서는 움직임 센서를 쓸 수 없어요. 휴대폰에서 https 주소로 열어주세요.");
+  const gps = $("gps").checked;
+  try { if (DeviceMotionEvent.requestPermission && await DeviceMotionEvent.requestPermission() !== "granted") return home("움직임 권한이 꺼져 있어요. 브라우저를 완전히 닫았다 열고 '허용'을 눌러주세요."); }
+  catch { return home("움직임 권한을 묻지 못했어요. 다시 눌러주세요."); }
+  m = new Motion(); t0 = performance.now(); seenAt = 0; sick = []; said = []; speeds = []; gaps = []; hidden = undefined;
+  addEventListener("devicemotion", onMotion); awake();
+  if (gps) watch = navigator.geolocation?.watchPosition(p => p.coords.speed !== null && speeds.push([+now().toFixed(1), +p.coords.speed.toFixed(2)]), () => {}, { enableHighAccuracy: true, maximumAge: 0 });
+  app.innerHTML = `<h1 id="time">0분 0초</h1><svg viewBox="0 0 358 110" role="img" aria-label="최근 20초 차 움직임"><path d="M0 55H358" stroke="#4b645c"/><text x="8" y="22">가속</text><text x="8" y="102">감속</text><path id="line" fill="none" stroke="#16322b" stroke-width="3" stroke-linejoin="round"/></svg>
+  <p class="now" id="now" role="status">센서를 기다리는 중</p><button class="push" id="sick">울렁</button>
+  <div class="two"><button id="brake">방금 감속</button><button id="up">방금 가속</button></div><p class="small" id="count" style="margin-top:10px">확인 0번</p><button class="dark" id="end">그만 재기</button>`;
+  const press = (id, f) => $(id).addEventListener("pointerdown", () => { const t = +now().toFixed(2); m.tapped(t); f(t); navigator.vibrate?.(20); });
+  press("sick", t => { sick.push({ t, before: m.before(t) ?? null }); });
+  const say = kind => t => said.push({ t, kind, heard: m.before(t, ["brake","go"]) ?? null });
+  press("brake", say("brake")); press("up", say("go"));
+  $("end").onclick = finish; let n = 0;
+  timer = setInterval(() => {
+    const t = now(), some = m.samples.slice(-200);
+    $("time").textContent = clock(t); $("count").textContent = `확인 ${said.length}번, 울렁 ${sick.length}번${speeds.length ? `, 속도 ${Math.round(speeds.at(-1)[1]*3.6)}km/h` : ""}`;
+    if (some.length > 1) $("line").setAttribute("d", "M" + some.map(s => `${(358-(t-s[0])*17.9).toFixed(1)} ${(55-Math.max(-3,Math.min(3,s[1]))*16).toFixed(1)}`).join("L"));
+    const e = m.events.findLast(e => t-e.end < 1.2);
+    $("now").textContent = !seenAt || performance.now()-seenAt > 2000 ? (t > 2 ? "센서 신호가 없어요. 휴대폰에서 열었는지 확인해주세요." : "센서를 기다리는 중") : m.tilt > 40 ? "휴대폰이 많이 기울었어요. 화면을 위로 놓아주세요." : e ? NAME[e.kind] : "고르게 가는 중";
+    if (++n % 50 === 0) save();
+  }, 200);
+}
+function finish() {
+  clearInterval(timer); timer = 0; removeEventListener("devicemotion", onMotion); if (watch !== undefined) navigator.geolocation.clearWatch(watch); watch = undefined; lock?.release?.(); lock = null;
+  if (m.samples.length < 20) return home("센서 신호를 받지 못해 기록이 없어요. 휴대폰에서 다시 열어주세요.");
+  const kept = save(); done(data(), kept ? "" : "휴대폰에 저장하지 못했어요. 이 화면을 닫기 전에 기록을 보내주세요.");
+}
+function done(d, message = "") {
+  const right = d.said.filter(s => s.kind === s.heard).length, n = d.said.length, r = agree(d.samples, d.speeds), count = k => d.events.filter(e => e.kind === k).length;
+  app.innerHTML = `<h1>${n < 10 ? `확인이 ${n}번이라<br>아직 판단하기 일러요` : right/n >= .8 ? "감속을 잘 잡았어요" : "감속을 자주 놓쳤어요"}</h1>
+  <dl><dt>내가 누른 것과 맞은 횟수</dt><dd>${n}번 중 ${right}번</dd><dt>속도 변화와 맞는 정도 (1이면 똑같음)</dt><dd>${r === null ? "못 쟀어요" : r.toFixed(2)}</dd>
+  <dt>잰 시간</dt><dd>${clock(d.seconds)}</dd>${Object.keys(NAME).map(k => `<dt>${NAME[k]}</dt><dd>${count(k)}번</dd>`).join("")}<dt>울렁</dt><dd>${d.sick.length}번</dd></dl>
+  ${d.gaps.length ? `<p>화면이 꺼지거나 다른 앱을 연 동안 ${d.gaps.length}번 끊겼어요.</p>` : ""}<p>10번 이상 눌러 80% 이상 맞으면 통과로 볼게요.</p>
+  <button class="dark" id="send">기록 파일 보내기</button><button id="back">처음 화면으로</button><p id="note" role="status" style="margin-top:10px">${message}</p>`;
+  $("back").onclick = () => home(); $("send").onclick = async () => {
+    const file = new File([JSON.stringify(d)], `ulleong-${d.made.slice(0,16).replace(/\D/g,"")}.txt`, { type: "text/plain" });
+    try { if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === "AbortError") return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); $("note").textContent = "휴대폰의 다운로드 폴더에 저장했어요.";
+  };
+}
+home();
+</script>
+</html>
