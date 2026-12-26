@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { causes, compare, toRun, type Mark, type Run } from "../lib/ride.ts";
+import { causes, compare, perTen, toRun, type Mark, type Run } from "../lib/ride.ts";
 import { LONG, Practice } from "../lib/practice.ts";
-import { tally, total } from "../lib/genrank.ts";
+import { factsOf, nextCars, tally, total } from "../lib/genrank.ts";
+import checked from "../data/checked.json" with { type: "json" };
+import { carNamed } from "../lib/cars.ts";
 import weeks from "../data/weeks.json" with { type: "json" };
 
 const run = (n: number, seconds = 600, peak = 2): Run => ({ seconds, peak, brakes: 3, line: [], marks: Array.from({ length: n }, (_, i): Mark => ({ t: i, before: "brake" })) });
@@ -24,9 +26,32 @@ test("잰 시간이 다르면 10분 기준으로 비교한다", () => {
 });
 test("감속이 없던 주행은 세기를 비교하지 않는다", () => assert.equal(compare(run(1, 600, 0), run(0)).softer, null));
 test("차 이름은 비슷한 이름과 섞이지 않는다", () => {
-  assert.deepEqual(tally(["기아 EV3와 EV30, 모델 Y", "EV 5, 아이오닉 6, 멀미"]), { answers: 2, sick: 1, cars: { ev3: 1, ev5: 1, ioniq6: 1, "model-y": 1 } });
+  const t = tally(["기아 EV3와 EV30, 모델 Y, 주행거리", "EV 5, 아이오닉 6, 뒷좌석, 멀미"]);
+  assert.deepEqual(Object.fromEntries(Object.entries(t.cars).map(([k, c]) => [k, c.n])), { ev3: 1, ev5: 1, ioniq6: 1, "model-y": 1 });
+  assert.equal(t.say.sick, 1); assert.equal(t.cars.ev3.say.sick, 0); assert.equal(t.cars.ev5.say.back, 1); assert.deepEqual(t.cars.ev3.with, { "model-y": 1 });
+  assert.equal(carNamed("기아 EV3 롱레인지")?.id, "ev3"); assert.equal(carNamed("쏘렌토"), undefined);
 });
 test("저장한 데이터는 9주 이상이고 주마다 질문 7개가 있다", () => {
   assert.ok(weeks.length >= 9); assert.equal(new Set(weeks.map((w) => w.week)).size, weeks.length);
   for (const w of weeks) { assert.equal(Object.keys(w.q).length, 7); assert.ok(total(w as never, "answers") > 20); }
+});
+test("질문 7개를 합치고, 다음에 타볼 차에서 이미 잰 차를 뺀다", () => {
+  const f = factsOf({ week: "2026-12-20", q: { a: tally(["EV3, EV4, 멀미", "EV3, EV4"]), b: tally(["EV3, EV5"]) } });
+  assert.equal(f.n, 3); assert.equal(f.cars.ev3.n, 3); assert.equal(f.cars.ev3.say.sick, 1); assert.deepEqual(f.asks.b.cars, [["ev3", 1], ["ev5", 1]]);
+  assert.deepEqual(nextCars(f, "ev3", []), [["ev4", 2], ["ev5", 1]]); assert.deepEqual(nextCars(f, "ev3", ["ev4"]), [["ev5", 1]]); assert.equal(nextCars(f, undefined, [])[0][0], "ev3");
+});
+test("3분이 안 되는 기록은 차끼리 비교하지 않는다", () => { assert.equal(perTen(run(3, 60)), null); assert.equal(perTen(run(3, 300)), 6); });
+test("화면에 고정한 숫자는 저장한 주를 더한 값과 같다", () => {
+  const w = weeks.filter((x) => x.week >= checked.from && x.week <= checked.to);
+  for (const k of ["answers", "range", "sick", "back"] as const) assert.equal(w.reduce((n, x) => n + total(x as never, k), 0), k === "answers" ? checked.answers : checked.say[k]);
+});
+test("새 답변을 못 받으면 저장해둔 주와 이유를 준다", async (t) => {
+  const { current, LAST } = await import("../lib/week.ts"), was = process.env.GENRANK_API_KEY; process.env.GENRANK_API_KEY = "test"; t.mock.method(console, "error", () => {});
+  const runs = { runs: [{ week_start: "2099-01-04", status: "completed" }] }, json = (v: unknown) => new Response(JSON.stringify(v));
+  const cases: [string, (url: string) => Promise<Response>][] = [
+    ["slow", async () => { throw new DOMException("늦음", "TimeoutError"); }], ["limit", async () => new Response("", { status: 429 })],
+    ["empty", async (u) => json(u.includes("/runs") ? runs : { responses: [] })], ["fail", async () => new Response("", { status: 500 })],
+  ];
+  for (const [stale, reply] of cases) { t.mock.method(globalThis, "fetch", reply as never); const f = await current(); assert.equal(f.stale, stale); assert.equal(f.week, LAST.week); assert.ok(f.n > 20); }
+  if (was === undefined) delete process.env.GENRANK_API_KEY; else process.env.GENRANK_API_KEY = was;
 });

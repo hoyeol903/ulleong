@@ -1,0 +1,30 @@
+import { carNamed, carOf } from "../lib/cars";
+import { QUESTIONS, type Facts } from "../lib/genrank";
+import { perTen, type Trip } from "../lib/ride";
+import Source from "./Source";
+/** 시승표: AI가 추천한 차를 줄로 세우고, 답변에 없는 "내 뒷자리" 칸을 직접 재서 채운다 */
+export default function Table({ facts, ask, trips, onAsk, onRide, onOpen }: { facts: Facts; ask: string; trips: Trip[]; onAsk: (slug: string) => void; onRide: (car: string) => void; onOpen: (t: Trip) => void }) {
+  const { answers, cars } = facts.asks[ask], tripOf = (id: string) => trips.find((t) => carNamed(t.car)?.id === id);
+  const top = cars.slice(0, 4), ids = [...new Set([...top.map(([id]) => id), ...trips.map((t) => carNamed(t.car)?.id).filter((v): v is string => !!v)])];
+  const filled = ids.filter(tripOf).length;
+  const rates = ids.flatMap((id) => { const t = tripOf(id), r = t && perTen(t.runs[0]); return r == null ? [] : [{ name: carOf(id)!.name, r }]; }).sort((a, b) => a.r - b.r);
+  return (
+    <section id="table"><h2>내 시승표</h2>
+      <p>AI가 추천한 차예요. 답변에 없는 <b>내 뒷자리</b> 칸은 시승할 때마다 직접 채우세요.</p>
+      <label className="field">어떤 차를 찾으세요?<select value={ask} onChange={(e) => onAsk(e.target.value)}>{Object.entries(QUESTIONS).map(([s, name]) => <option key={s} value={s}>{name}</option>)}</select></label>
+      {!cars.length && <p className="alert" role="status">이 질문의 이번 주 답변에는 울렁이 찾는 전기차 14종이 나오지 않았어요. 다른 질문을 골라보세요.</p>}
+      <ul className="rows">{ids.map((id) => {
+        const c = carOf(id)!, n = cars.find(([k]) => k === id)?.[1] ?? 0, all = facts.cars[id], t = tripOf(id);
+        return (
+          <li key={id}><h3>{c.name}</h3>
+            <p>{n ? `이 질문 답변 ${answers}개 중 ${n}개에 나옴` : "이 질문 답변에는 안 나옴"}{all && <><br />이 차가 나온 답변 {all.n}개 중 뒷자리 {all.say.back}개, 멀미 {all.say.sick}개</>}</p>
+            {t ? <button type="button" className="cell full" onClick={() => onOpen(t)}><span>내 뒷자리</span><b>{t.runs.map((r) => `${r.marks.length}번`).join(" → ")}</b></button>
+              : <button type="button" className="cell" onClick={() => onRide(c.name)}><span>내 뒷자리</span><b>빈칸</b><span className="do">재서 채우기</span></button>}</li>
+        );
+      })}</ul>
+      {rates.length > 1 ? <p className="now">10분에 울렁인 횟수는 {rates.map((x) => `${x.name} ${x.r}번`).join(", ")}이에요. 같은 사람이 비슷한 길을 달렸을 때만 비교하세요.</p>
+        : <p className="now">{filled ? `${filled}대를 채웠어요. 다음 시승차에서 한 칸 더 채우면 두 차를 비교해드려요.` : "두 대를 채우면 어느 차 뒷자리가 덜 울렁였는지 비교해드려요."}</p>}
+      <Source week={facts.week} stale={facts.stale} slugs={[ask]} />
+    </section>
+  );
+}

@@ -31,3 +31,5 @@ export function compare(a: Run, b: Run) {
   const softer = a.peak && b.peak ? Math.round((1 - b.peak / a.peak) * 100) : null;
   return { perTen, x, y, result: apart && !perTen ? ("apart" as const) : x - y >= 2 ? ("less" as const) : y - x >= 2 ? ("more" as const) : ("same" as const), softer };
 }
+/** 여러 차를 나란히 볼 때 쓰는 값. 설정을 바꾸기 전 첫 주행만, 3분 넘게 잰 것만 10분 기준으로 */
+export const perTen = (r: Run) => (r.seconds >= 180 ? +((r.marks.length / r.seconds) * 600).toFixed(1) : null);

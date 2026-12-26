@@ -3,12 +3,16 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Motion } from "../public/motion.js";
-import { CARS, carOf } from "../lib/cars";
+import { CARS, carNamed, carOf } from "../lib/cars";
+import { nextCars, QUESTIONS, type Facts } from "../lib/genrank";
 import { LONG, Practice } from "../lib/practice";
 import { causes, compare, NAME, toRun, type Kind, type Mark, type Run, type Trip } from "../lib/ride";
 import { loadTrips, removeTrip, saveTrip } from "../lib/trips";
+import Said from "./Said";
 import Seat from "./Seat";
+import Source from "./Source";
 import Strip from "./Strip";
+import Table from "./Table";
 
 type Step = "home" | "setup" | "ride" | "result" | "card";
 type Sensor = typeof DeviceMotionEvent & { requestPermission?: () => Promise<string> };
@@ -25,7 +29,9 @@ const CHANGE: Record<Kind | "none", { go: string; after: string; ask: string }> 
 };
 const topOf = (run: Run): Kind | "none" => causes(run)[0]?.[0] ?? "none";
 
-export default function Ride({ first, children }: { first?: string; children?: ReactNode }) {
+/** first는 차 이름, ask는 GenRank 질문. 그 페이지에 맞춰 시승표와 안내가 달라진다 */
+export default function Ride({ facts, first, ask: asked, lead, children }: { facts: Facts; first?: string; ask?: string; lead?: ReactNode; children?: ReactNode }) {
+  const [ask, setAsk] = useState(asked ?? Object.keys(QUESTIONS)[0]);
   const [step, setStep] = useState<Step>("home");
   const [trip, setTrip] = useState<Trip | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -115,7 +121,8 @@ export default function Ride({ first, children }: { first?: string; children?: R
   );
 
   if (step === "result" && trip) {
-    const run = trip.runs[0], n = run.marks.length, list = causes(run), top = topOf(run), k = list[0]?.[1] ?? 0, known = carOf(CARS.find((c) => c.name === trip.car)?.id);
+    const run = trip.runs[0], n = run.marks.length, list = causes(run), top = topOf(run), k = list[0]?.[1] ?? 0, known = trip.practice ? undefined : carNamed(trip.car);
+    const said = known && facts.cars[known.id], from = said ?? facts;
     return (
       <main className="page">
         <h1>{!n ? <>한 번도<br />울렁이지 않았어요</> : top === "none" ? <>{n}번 울렁였는데<br />큰 움직임은 없었어요</> : <>울렁 {n}번 중 {k}번이<br />{NAME[top]}였어요</>}</h1>
@@ -127,6 +134,10 @@ export default function Ride({ first, children }: { first?: string; children?: R
           : <p className="tip">{n ? "운전하는 분께 부탁하고 같은 길을 다시 달려 비교해보세요." : "멀미는 늦게 오기도 해요. 더 오래 달려보면 확실해져요."}</p>}
         <p className="alert" role="alert">{note}</p>
         <button type="button" className="go" onClick={() => (trip.practice ? begin(trip) : real({ ...trip, runs: [run] }))}>{CHANGE[top].go}</button>
+        <section><h2>{said ? `AI의 ${known!.name} 이야기에서` : "AI의 차 추천에서"} 빠진 칸</h2>
+          <p>{said ? `이번 주 ${known!.name} 이름이 나온 답변` : "이번 주 AI의 차 추천 답변"} {from.n}개에 들어 있던 말이에요. {from.say.sick ? `멀미를 말한 답은 ${from.say.sick}개예요.` : trip.practice ? "멀미를 말한 답은 없어요. 시승차에서 재면 이 칸을 채울 수 있어요." : "멀미를 말한 답은 없어서, 방금 잰 결과로 그 칸을 채웠어요."}</p>
+          <Said n={from.n} say={from.say} mine={{ name: trip.practice ? "연습으로 잰 뒷자리" : "내가 잰 뒷자리", value: `울렁 ${n}번${k ? `, ${NAME[top as Kind]} ${k}번` : ""}` }} />
+          <Source week={facts.week} stale={facts.stale} slugs={said ? Object.keys(facts.asks).filter((s) => facts.asks[s].cars.some(([id]) => id === known!.id)) : undefined} /></section>
         <button type="button" className="plain" onClick={() => show("home")}>첫 화면으로</button>
         <p className="small">누르기 전 4초 동안의 움직임 중 세고 가까운 것을 골랐어요. 울렁인 원인이라고 단정할 수는 없어요.{trip.practice ? " 이 길은 연습용으로 만든 거예요." : " 두 번째는 이미 속이 불편할 수 있으니 쉬었다 타세요."}</p>
       </main>
@@ -137,6 +148,7 @@ export default function Ride({ first, children }: { first?: string; children?: R
     const [a, b] = trip.runs, c = compare(a, b), change = CHANGE[topOf(a)], unit = c.perTen ? "10분에 " : "";
     const ask = c.result === "less" ? change.ask : c.result === "apart" ? "비슷한 시간 동안\n다시 달려주세요" : c.result === "same" ? "바꿔도\n비슷했어요" : "이 방법은\n안 맞았어요";
     const text = `[울렁] ${trip.car} 뒷자리에서 울렁인 횟수: 처음 ${unit}${c.x}번, ${change.after} ${unit}${c.y}번. ${ask.replace("\n", " ")}${trip.practice ? " (연습 주행)" : ""}`;
+    const mine = trip.practice ? undefined : carNamed(trip.car), next = nextCars(facts, mine?.id, trips.flatMap((t) => carNamed(t.car)?.id ?? []));
     const send = async () => {
       try { if (navigator.share) await navigator.share({ text, url: location.origin }); else { await navigator.clipboard.writeText(`${text} ${location.origin}`); setNote("글을 복사했어요. 메시지에 붙여넣으세요."); } }
       catch (e) { if ((e as Error).name !== "AbortError") setNote("보내지 못했어요. 이 화면을 캡처해 보내주세요."); }
@@ -149,23 +161,32 @@ export default function Ride({ first, children }: { first?: string; children?: R
           <dl><dt>처음</dt><dd>{c.result === "apart" && `${minutes(a.seconds)} 동안 `}{unit}{c.x}번 <Dots n={Math.round(c.x)} /></dd><dt>{change.after}</dt><dd>{c.result === "apart" && `${minutes(b.seconds)} 동안 `}{unit}{c.y}번 <Dots n={Math.round(c.y)} /></dd></dl>
           {topOf(a) === "brake" && c.softer !== null && <p>{c.softer >= 10 ? `차가 줄어드는 세기도 ${c.softer}% 약해졌어요.` : "차가 줄어드는 세기는 거의 그대로였어요. 설정이 바뀌었는지 확인해보세요."}</p>}</section>
         <button type="button" className="go" onClick={send}>운전자에게 보내기</button>
-        <button type="button" className="plain" onClick={() => show("home")}>{trip.practice ? "진짜 차에서 재보기" : "다른 차 재기"}</button>
+        <section><h2>다음에 타볼 차</h2>
+          <p>{mine ? `${mine.name} 이름이 나온 답변에서 가장 많이 함께 나온 차예요.` : "이번 주 AI 답변에 가장 많이 나온 전기차예요."} 같은 길에서 재면 어느 뒷자리가 덜 울렁이는지 비교할 수 있어요.</p>
+          <ul className="cars">{next.map(([id, n]) => <li key={id}><button type="button" onClick={() => { setCar(carOf(id)!.name); show("setup"); }}><span>{carOf(id)!.name} 재기</span><b>{n}개 답변</b></button></li>)}</ul>
+          <Source week={facts.week} stale={facts.stale} /></section>
+        <button type="button" className="plain" onClick={() => show("home")}>시승표로 돌아가기</button>
         <p className="small" role="status">{note || (trip.practice ? "연습 주행으로 만든 예시예요." : "이 휴대폰에 저장했어요. 한 번씩 잰 결과라 우연일 수도 있어요.")}</p>
       </main>
     );
   }
 
   return (
-    <main className="page">
-      <h1>{first ? <>{first} 뒷자리,<br />울렁이면 누르세요</> : <>전기차 뒷자리,<br />울렁이면 누르세요</>}</h1>
+    <main className="page home">
+      <div className="play">
+      <h1>{first ?? (asked ? QUESTIONS[asked] : "전기차")} 뒷자리,<br />울렁이면 누르세요</h1>
+      {lead}
       <Seat /><Strip line={[]} marks={[]} to={LONG} />
       <button type="button" className="push" onClick={practice}><b>출발</b><span>차 없이 20초 연습 주행</span></button>
       <button type="button" className="go" onClick={() => show("setup")}>시승차에서 진짜로 재기</button>
+      </div><div className="read">
+      <Table facts={facts} ask={ask} trips={trips} onAsk={setAsk} onRide={(name) => { setCar(name); show("setup"); }} onOpen={(t) => { setTrip(t); show(t.runs.length > 1 ? "card" : "result"); }} />
       {trips.length > 0 && <section className="mine"><h2>내가 재본 차</h2><ul>{trips.map((t) => (
         <li key={t.id}><button type="button" onClick={() => { setTrip(t); show(t.runs.length > 1 ? "card" : "result"); }}><b>{t.car}</b><span>{t.runs.map((r) => `${r.marks.length}번`).join(" → ")}, {new Date(t.at).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })}</span></button>
           <button type="button" className="x" aria-label={`${t.car} 기록 지우기`} onClick={() => { if (confirm(`${t.car} 기록을 지울까요?`)) { removeTrip(t.id); setTrips(loadTrips()); } }}>지우기</button></li>))}</ul></section>}
       {children}
       <Link className="more" href="/how">어떻게 재나요?</Link>
+      </div>
     </main>
   );
 }

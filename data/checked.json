@@ -1,8 +1,31 @@
 {
- "from": "2026-10-25", "to": "2026-12-20", "answers": 461, "sick": 5, "regen": 2, "lower": 0,
+ "from": "2026-10-25",
+ "to": "2026-12-20",
+ "answers": 461,
+ "regen": 2,
+ "lower": 0,
  "by": "Claude가 멀미와 회생제동이 나온 부분을 원문과 대조",
  "quotes": [
-  { "week": "2026-11-08", "model": "Gemini", "slug": "vehicles-ev-best-general", "text": "'회생제동' 느낌 때문에 멀미를 느끼는 가족이 있을 수 있으니" },
-  { "week": "2026-10-25", "model": "Gemini", "slug": "vehicles-ev-best-general-3", "text": "회생제동으로 인한 멀미 여부는 직접 시승해 보시는 것을" }
- ]
+  {
+   "week": "2026-11-08",
+   "model": "Gemini",
+   "slug": "vehicles-ev-best-general",
+   "text": "'회생제동' 느낌 때문에 멀미를 느끼는 가족이 있을 수 있으니"
+  },
+  {
+   "week": "2026-10-25",
+   "model": "Gemini",
+   "slug": "vehicles-ev-best-general-3",
+   "text": "회생제동으로 인한 멀미 여부는 직접 시승해 보시는 것을"
+  }
+ ],
+ "say": {
+  "price": 392,
+  "range": 392,
+  "charge": 374,
+  "ride": 135,
+  "back": 134,
+  "sick": 5
+ },
+ "backSick": 2
 }

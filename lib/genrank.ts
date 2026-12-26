@@ -14,16 +14,53 @@ export const QUESTIONS: Record<string, string> = {
 export const questionUrl = (slug: string) => `https://www.genrank.com/ko-kr/q/${slug}`;
 export const SICK = /멀미|울렁|어지러|어지럼|메스꺼|구토/;
 
-export type Tally = { answers: number; sick: number; cars: Record<string, number> };
+/** 답변에 이 말이 들어 있는지 본다. 순서대로 화면에 나온다 */
+export const TOPICS = {
+  price: { name: "가격", find: /가격|만\s*원|보조금/ },
+  range: { name: "주행거리", find: /주행\s*가능\s*거리|주행\s*거리/ },
+  charge: { name: "충전", find: /충전/ },
+  ride: { name: "승차감", find: /승차감/ },
+  back: { name: "뒷자리", find: /뒷자리|뒷좌석|2열/ },
+  sick: { name: "멀미", find: SICK },
+};
+export type Topic = keyof typeof TOPICS;
+export type Say = Record<Topic, number>;
+/** 답변 n개에 들어 있던 말(say)과, 같은 답변에 함께 나온 차(with) */
+export type CarTally = { n: number; say: Say; with: Record<string, number> };
+export type Tally = { answers: number; say: Say; cars: Record<string, CarTally> };
 export type Week = { week: string; q: Record<string, Tally> };
 type Answer = { status?: string; response_text?: string | null };
 
 export function tally(texts: string[]): Tally {
-  const cars: Record<string, number> = {};
-  for (const c of CARS) { const n = texts.filter((t) => c.find.test(t)).length; if (n) cars[c.id] = n; }
-  return { answers: texts.length, sick: texts.filter((t) => SICK.test(t)).length, cars };
+  const say = (list: string[]) => Object.fromEntries(Object.entries(TOPICS).map(([k, t]) => [k, list.filter((x) => t.find.test(x)).length])) as Say;
+  const cars: Tally["cars"] = {};
+  for (const c of CARS) {
+    const mine = texts.filter((t) => c.find.test(t)); if (!mine.length) continue;
+    const others = CARS.filter((o) => o !== c).map((o) => [o.id, mine.filter((t) => o.find.test(t)).length] as const).filter(([, n]) => n);
+    cars[c.id] = { n: mine.length, say: say(mine), with: Object.fromEntries(others) };
+  }
+  return { answers: texts.length, say: say(texts), cars };
 }
-export const total = (w: Week, key: "answers" | "sick") => Object.values(w.q).reduce((n, q) => n + q[key], 0);
+export const total = (w: Week, key: "answers" | Topic) => Object.values(w.q).reduce((n, q) => n + (key === "answers" ? q.answers : q.say[key]), 0);
+
+/** 화면에 넘기는 한 주의 집계. 질문 7개를 합친 것과 질문마다 나온 차 */
+export type Facts = { week: string; stale: Stale; n: number; say: Say; cars: Record<string, CarTally>; asks: Record<string, { answers: number; cars: [string, number][] }> };
+export type Stale = "" | "slow" | "limit" | "empty" | "fail";
+const add = (a: Record<string, number>, b: Record<string, number>) => { for (const k in b) a[k] = (a[k] ?? 0) + b[k]; };
+export function factsOf(w: Week, stale: Stale = ""): Facts {
+  const f: Facts = { week: w.week, stale, n: 0, say: {} as Say, cars: {}, asks: {} };
+  for (const [slug, t] of Object.entries(w.q)) {
+    f.n += t.answers; add(f.say, t.say);
+    f.asks[slug] = { answers: t.answers, cars: Object.entries(t.cars).map(([id, c]): [string, number] => [id, c.n]).sort((a, b) => b[1] - a[1]) };
+    for (const [id, c] of Object.entries(t.cars)) { const to = (f.cars[id] ??= { n: 0, say: {} as Say, with: {} }); to.n += c.n; add(to.say, c.say); add(to.with, c.with); }
+  }
+  return f;
+}
+/** 다음에 타볼 차: AI가 같은 답변에서 함께 말한 횟수가 많은 순서. 이미 잰 차는 뺀다 */
+export function nextCars(f: Facts, id: string | undefined, tried: string[], count = 2) {
+  const from = id && f.cars[id] ? f.cars[id].with : Object.fromEntries(Object.entries(f.cars).map(([k, c]) => [k, c.n]));
+  return Object.entries(from).filter(([k]) => k !== id && !tried.includes(k)).sort((a, b) => b[1] - a[1]).slice(0, count);
+}
 
 export class GenRankError extends Error {}
 async function get<T>(path: string, params: Record<string, string>): Promise<T> {

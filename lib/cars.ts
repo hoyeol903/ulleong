@@ -20,4 +20,6 @@ export const CARS: Car[] = [
   { id: "ex30", maker: "볼보", name: "EX30", find: /EX\s*30/i },
   { id: "ix3", maker: "BMW", name: "iX3", find: /iX\s*3/i },
 ];
+/** 직접 적은 이름에서 차를 찾는다. "기아 EV3 롱레인지"도 EV3이다 */
+export const carNamed = (name: string) => CARS.find((c) => c.name === name || c.find.test(name));
 export const carOf = (id?: string) => CARS.find((c) => c.id === id);

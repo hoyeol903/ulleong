@@ -15,5 +15,5 @@ for (const week of missing) {
   }
   have.push({ week, q }); console.log(week, total(have.at(-1)!, "answers"), total(have.at(-1)!, "sick"));
 }
-if (missing.length) fs.writeFileSync(file, JSON.stringify(have.sort((a, b) => a.week.localeCompare(b.week)), null, 1) + "\n");
+if (missing.length) fs.writeFileSync(file, JSON.stringify(have.sort((a, b) => a.week.localeCompare(b.week))) + "\n");
 else console.log("새 측정 주가 없어요");
