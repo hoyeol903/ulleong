@@ -4,7 +4,7 @@
  "answers": 461,
  "regen": 2,
  "lower": 0,
- "by": "Claude가 멀미와 회생제동이 나온 부분을 원문과 대조",
+ "by": "Claude가 멀미, 회생제동, 뒷자리 공간이 나온 부분을 원문과 대조",
  "quotes": [
   {
    "week": "2026-11-08",
@@ -27,5 +27,68 @@
   "back": 134,
   "sick": 5
  },
- "backSick": 2
+ "backSick": 2,
+ "space": 103,
+ "told": [
+  {
+   "week": "2026-10-25",
+   "model": "Gemini",
+   "slug": "vehicles-ev-best-general-3",
+   "text": [
+    "전기차 특유의 ",
+    "멀미감",
+    "을 싫어하고"
+   ],
+   "car": "BMW i4",
+   "drive": true
+  },
+  {
+   "week": "2026-11-08",
+   "model": "Gemini",
+   "slug": "vehicles-ev-best-general",
+   "text": [
+    "전기차 특유의 ",
+    "멀미",
+    " 현상이 가장 적은 차 중 하나"
+   ],
+   "car": "BMW i4",
+   "drive": true
+  },
+  {
+   "week": "2026-11-08",
+   "model": "Gemini",
+   "slug": "vehicles-ev-best-general-3",
+   "text": [
+    "전기차 특유의 ",
+    "멀미감",
+    "을 싫어하고"
+   ],
+   "car": "BMW i4",
+   "drive": false
+  },
+  {
+   "week": "2026-11-15",
+   "model": "Google AI 모드",
+   "slug": "vehicles-ev-best-general-3",
+   "text": [
+    "전기차 특유의 ",
+    "멀미감",
+    "을 최소화하고"
+   ],
+   "car": "BMW iX3",
+   "drive": false
+  },
+  {
+   "week": "2026-11-22",
+   "model": "Gemini",
+   "slug": "suvs-families-ko",
+   "text": [
+    "시승해 보고 ",
+    "멀미",
+    " 유발 여부"
+   ],
+   "car": "",
+   "drive": true
+  }
+ ]
 }

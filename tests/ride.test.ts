@@ -5,6 +5,7 @@ import { LONG, Practice } from "../lib/practice.ts";
 import { factsOf, nextCars, tally, total } from "../lib/genrank.ts";
 import checked from "../data/checked.json" with { type: "json" };
 import { carNamed } from "../lib/cars.ts";
+import { ics } from "../lib/day.ts";
 import weeks from "../data/weeks.json" with { type: "json" };
 
 const run = (n: number, seconds = 600, peak = 2): Run => ({ seconds, peak, brakes: 3, line: [], marks: Array.from({ length: n }, (_, i): Mark => ({ t: i, before: "brake" })) });
@@ -55,3 +56,5 @@ test("새 답변을 못 받으면 저장해둔 주와 이유를 준다", async (
   for (const [stale, reply] of cases) { t.mock.method(globalThis, "fetch", reply as never); const f = await current(); assert.equal(f.stale, stale); assert.equal(f.week, LAST.week); assert.ok(f.n > 20); }
   if (was === undefined) delete process.env.GENRANK_API_KEY; else process.env.GENRANK_API_KEY = was;
 });
+test("멀미를 말한 답변 문장은 센 개수만큼 있다", () => { assert.equal(checked.told.length, checked.say.sick); assert.ok(checked.told.every((t) => /멀미/.test(t.text[1]) && (t.car || t.drive))); assert.ok(checked.space <= checked.say.back); });
+test("시승 날은 하루 일정이고 해를 넘겨도 맞다", () => { const f = ics("EV3", "2026-12-31", "https://x.test"); assert.match(f, /DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101\r\n/); assert.ok(f.endsWith("END:VCALENDAR\r\n")); });

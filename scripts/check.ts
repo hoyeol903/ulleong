@@ -9,3 +9,8 @@ const show = (name: string, rx: RegExp) => {
 };
 show("멀미", SICK);
 show("회생제동", /회생\s*제동|원\s*페달|아이\s*페달|i-?PEDAL/i);
+/** 뒷자리 넓이나 공간. 낱말이 가까이 붙은 답을 찾고, 읽어보니 접은 뒤의 짐칸 이야기뿐이던 2개는 뺀다(checked.json의 space) */
+const near = /(뒷자리|뒷좌석|2열).{0,14}(넓|공간|레그룸|거주성|헤드룸|넉넉|좁|협소)|(넓|넉넉|광활|여유로운|큰)[^.|]{0,10}(뒷자리|뒷좌석|2열)/;
+const cargo = /(뒷좌석을 접으면|2열을 접었을 때)/;
+const room = all.filter((a) => [...a.text.matchAll(new RegExp(near, "g"))].some((m) => !cargo.test(a.text.slice(Math.max(0, m.index - 1), m.index + 12))));
+console.log(`\n뒷자리 공간: ${room.length}개`);
