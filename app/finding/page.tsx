@@ -7,14 +7,15 @@ import checked from "../../data/checked.json";
 import { questionUrl, total } from "../../lib/genrank";
 import { meta } from "../../lib/site";
 import { ev, family } from "../../lib/testdrive";
-import { day, LAST, WEEKS } from "../../lib/week";
+import { current, day, LAST, WEEKS } from "../../lib/week";
 
 export const metadata = meta("/finding", `시승하라는 AI 답 ${ev.all.length}개, 뒷자리에 앉아보라는 답 ${ev.sit.length}개 - 울렁`, `전기차를 물었을 때 시승을 권한 AI 답변 ${ev.all.length}개 중 뒷자리에도 앉아보라고 한 답은 ${ev.sit.length}개였어요. AI의 차 추천 답변 ${checked.answers}개 중 멀미를 말한 답은 ${checked.say.sick}개, 그중 ${BMW}개가 BMW를 권했어요.`);
-export default function Finding() {
+export const revalidate = 21600;
+export default async function Finding() {
   return (
     <main className="page">
       <h1>시승하라는 답 {ev.all.length}개,<br />뒷자리에도<br />앉아보라는 답 {ev.sit.length}개</h1>
-      <BackSeat /><Source from={checked.from} week={checked.to} />
+      <BackSeat facts={await current()} /><Source from={checked.from} week={checked.to} />
       <Link className="go" href="/">뒷자리에서 재보기</Link>
       <section><h2 className="sign">멀미가 걱정이라면,<br />AI의 답은 BMW</h2><Told /><Source from={checked.from} week={checked.to} /></section>
       <section><h2>멀미 대신 말한 것</h2><p>답변 {checked.answers}개에 들어 있던 말이에요.</p>

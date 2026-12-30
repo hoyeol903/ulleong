@@ -1,7 +1,8 @@
+import { clipsOf } from "./feel.ts";
 /** 울렁 횟수를 세고 두 주행을 비교한다 */
 export type Kind = "brake" | "go" | "curve" | "bump";
 export type Mark = { t: number; before: Kind | null };
-export type Run = { seconds: number; marks: Mark[]; line: [number, number][]; brakes: number; peak: number };
+export type Run = { seconds: number; marks: Mark[]; line: [number, number][]; brakes: number; peak: number; /** 다시 느껴보기용. 옛 기록에는 없다 */ clips?: string[] };
 export type Trip = { id: string; car: string; at: string; practice?: boolean; runs: Run[] };
 type Motionish = { samples: number[][]; events: { kind: string; start: number; end: number; peak: number }[] };
 
@@ -11,7 +12,7 @@ export function toRun(m: Motionish, marks: Mark[], seconds: number): Run {
   const brakes = m.events.filter((e) => e.kind === "brake" && e.end - e.start >= 0.5);
   const step = Math.max(1, Math.ceil(m.samples.length / 600)); // 그림에 쓸 만큼만 남긴다
   return {
-    seconds, marks, brakes: brakes.length,
+    seconds, marks, brakes: brakes.length, clips: clipsOf(m.samples, marks),
     peak: brakes.length ? +(brakes.reduce((n, e) => n + e.peak, 0) / brakes.length).toFixed(2) : 0,
     line: m.samples.filter((_, i) => i % step === 0).map((s) => [s[0], s[1]]),
   };
@@ -33,3 +34,11 @@ export function compare(a: Run, b: Run) {
 }
 /** 여러 차를 나란히 볼 때 쓰는 값. 설정을 바꾸기 전 첫 주행만, 3분 넘게 잰 것만 10분 기준으로 */
 export const perTen = (r: Run) => (r.seconds >= 180 ? +((r.marks.length / r.seconds) * 600).toFixed(1) : null);
+/** 가장 많았던 움직임에 맞춰 두 번째 주행에서 바꿀 것 */
+export const CHANGE: Record<Kind | "none", { go: string; after: string; ask: string }> = {
+  brake: { go: "회생제동 낮추고 다시 달리기", after: "낮춘 뒤", ask: "회생제동을\n낮춰주세요" },
+  go: { go: "천천히 출발하며 다시 달리기", after: "천천히 간 뒤", ask: "조금만 천천히\n출발해주세요" },
+  curve: { go: "커브를 천천히 돌며 다시 달리기", after: "천천히 돈 뒤", ask: "커브는 조금만\n천천히 돌아주세요" },
+  bump: { go: "방지턱을 천천히 넘으며 다시 달리기", after: "천천히 넘은 뒤", ask: "방지턱은 조금만\n천천히 넘어주세요" },
+  none: { go: "같은 길 한 번 더 달리기", after: "두 번째", ask: "잠깐 쉬었다\n가주세요" },
+};

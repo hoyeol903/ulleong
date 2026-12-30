@@ -77,6 +77,9 @@ h2.sign { font-family:var(--font-sign),sans-serif; font-weight:400; font-size:28
 .read section>h2 { font:400 25px/1.35 var(--font-sign),sans-serif; }
 /* 새 답변을 못 받았을 때. 점선은 이 앱에서 늘 "비어 있음"이다 */
 .notice { margin:20px 0 0; padding:12px 14px; border:2px dashed var(--ink); color:var(--ink); } .source .notice { margin:8px 0; } .read>.notice+* { margin-top:24px; }
+/* 운전자가 받는 화면. 울렁이기 전에는 버튼이 어둡고, 누른 순간에만 연두색이 된다 */
+.go.line { border:2px solid var(--ink); background:none; color:var(--ink); } .go+.alert { margin:8px 0 0; }
+.push.wait { background:var(--mid); color:var(--bag); } .feel .stage { min-height:calc(100svh - 96px); } .feel .bag { margin-top:24px; } .feel .bag h2 { font-size:30px; } .after { margin-top:14px; } .after-feel { padding-top:0; }
 .pips { display:flex; gap:4px; margin:4px 0; } .pips i { width:14px; height:10px; border:2px solid var(--mid); } .pips .on { background:var(--mid); }
 .why { margin-top:10px; } .cell.fill { width:100%; min-height:76px; margin:14px 0; text-align:center; }
 summary { min-height:44px; padding:9px 0; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }

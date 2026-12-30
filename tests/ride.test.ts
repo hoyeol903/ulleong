@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { causes, compare, perTen, toRun, type Mark, type Run } from "../lib/ride.ts";
 import { LONG, Practice } from "../lib/practice.ts";
-import { factsOf, nextCars, tally, total } from "../lib/genrank.ts";
+import { feelLink, readFeel } from "../lib/feel.ts";
+import { driveOf, factsOf, nextCars, tally, total } from "../lib/genrank.ts";
 import checked from "../data/checked.json" with { type: "json" };
 import { carNamed } from "../lib/cars.ts";
 import { ics } from "../lib/day.ts";
@@ -62,4 +63,17 @@ test("시승 날은 하루 일정이고 해를 넘겨도 맞다", () => { const 
 test("시승을 권한 답변 60개는 겹치지 않고, 뒷자리를 말한 답에는 문장이 있다", () => {
   assert.deepEqual([ev.all.length, ev.sit.length, ev.space.length, family.all.length, family.sit.length, family.space.length], [43, 2, 4, 17, 7, 2]);
   for (const a of [...ev.all, ...family.all]) { assert.equal(!!a.seat, !!a.text); assert.ok(a.week >= checked.from && a.week <= checked.to); }
+});
+test("울렁인 순간은 링크로 갔다가 그대로 돌아온다", () => {
+  const link = feelLink("기아 EV3 & 롱레인지", drive(false, [5.8, 10.6, 12.3]))!, f = readFeel(link.split("#")[1])!;
+  assert.ok(link.startsWith("/feel#") && link.length < 600, String(link.length)); assert.equal(f.car, "기아 EV3 & 롱레인지"); assert.deepEqual([f.total, f.hits, f.top], [3, 2, "brake"]);
+  assert.deepEqual(f.moments.map((m) => m.kind), ["brake", "brake", "bump"]); assert.ok(Math.min(...f.moments[0].force) < -1.5); assert.ok(Math.max(...f.moments[2].force.map(Math.abs)) > 2);
+  assert.equal(feelLink("EV3", run(2)), undefined); // 옛 기록
+});
+test("망가진 링크는 읽지 않는다", () => {
+  const ok = feelLink("EV3", drive(false, [5.8]))!.split("#")[1];
+  for (const bad of ["", "car=EV3", ok.slice(0, -5), ok.replace("n=1", "n=0"), ok.replace("top=b", "top=x"), ok.replace(/&r=./, "&r=!"), ok + ".b"]) assert.equal(readFeel(bad), undefined, bad);
+});
+test("시승을 말한 답은 문장마다 뒷자리를 본다", () => {
+  assert.deepEqual(driveOf(["시승할 때 뒷좌석에 앉아보세요.", "꼭 시승해 보세요. 뒷좌석은 넓어요.", "시승기 모음. 2열", "주행거리"]), { n: 2, back: 1 });
 });

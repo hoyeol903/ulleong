@@ -16,7 +16,7 @@ export const metadata = meta("/", "울렁 - 전기차 뒷자리 시승표", `전
 export default async function Home() {
   const facts = await current();
   return (
-    <Ride facts={facts} lead={<section id="found"><h2 className="sign">시승하라는 답 {ev.all.length}개,<br />뒷자리에도 앉아보라는 답 {ev.sit.length}개</h2><BackSeat />
+    <Ride facts={facts} lead={<section id="found"><h2 className="sign">시승하라는 답 {ev.all.length}개,<br />뒷자리에도 앉아보라는 답 {ev.sit.length}개</h2><BackSeat facts={facts} />
       <h3>멀미가 걱정이라면 BMW?</h3><p>차 추천 답변 {checked.answers}개 중 멀미를 말한 답은 {checked.say.sick}개, 그중 {BMW}개는 BMW를 권했어요. 회생제동을 낮춰보라는 답은 {checked.lower}개였어요. <Link href="/finding">답변 문장과 센 방법 보기</Link></p>
       <Source from={checked.from} week={checked.to} /></section>}>
       <section><h2>찾는 차마다 보기</h2><ul className="links wide">{Object.entries(QUESTIONS).map(([s, name]) => <li key={s}><Link href={`/ask/${s}`}>{name}</Link></li>)}</ul></section>

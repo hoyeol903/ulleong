@@ -7,7 +7,8 @@ import { CARS, carNamed, carOf } from "../lib/cars";
 import { nextCars, QUESTIONS, questionUrl, type Facts } from "../lib/genrank";
 import { day, ics } from "../lib/day";
 import { LONG, Practice } from "../lib/practice";
-import { causes, compare, NAME, perTen, toRun, type Kind, type Mark, type Run, type Trip } from "../lib/ride";
+import { feelLink } from "../lib/feel";
+import { causes, CHANGE, compare, NAME, perTen, toRun, type Kind, type Mark, type Run, type Trip } from "../lib/ride";
 import { loadTrips, removeTrip, saveTrip } from "../lib/trips";
 import DataNotice from "./DataNotice";
 import Said from "./Said";
@@ -21,14 +22,6 @@ type Sensor = typeof DeviceMotionEvent & { requestPermission?: () => Promise<str
 const xyz = (v: DeviceMotionEventAcceleration | null) => (v && v.x != null && v.y != null && v.z != null ? [v.x, v.y, v.z] : null);
 const minutes = (s: number) => (s < 60 ? `${Math.round(s)}초` : `${Math.floor(s / 60)}분 ${Math.round(s % 60)}초`);
 const Dots = ({ n }: { n: number }) => <span className="dots" aria-hidden="true">{Array.from({ length: Math.min(n, 8) }, (_, i) => <i key={i} />)}</span>;
-/** 가장 많았던 움직임에 맞춰 두 번째 주행에서 바꿀 것 */
-const CHANGE: Record<Kind | "none", { go: string; after: string; ask: string }> = {
-  brake: { go: "회생제동 낮추고 다시 달리기", after: "낮춘 뒤", ask: "회생제동을\n낮춰주세요" },
-  go: { go: "천천히 출발하며 다시 달리기", after: "천천히 간 뒤", ask: "조금만 천천히\n출발해주세요" },
-  curve: { go: "커브를 천천히 돌며 다시 달리기", after: "천천히 돈 뒤", ask: "커브는 조금만\n천천히 돌아주세요" },
-  bump: { go: "방지턱을 천천히 넘으며 다시 달리기", after: "천천히 넘은 뒤", ask: "방지턱은 조금만\n천천히 넘어주세요" },
-  none: { go: "같은 길 한 번 더 달리기", after: "두 번째", ask: "잠깐 쉬었다\n가주세요" },
-};
 const topOf = (run: Run): Kind | "none" => causes(run)[0]?.[0] ?? "none";
 
 /** 첫 화면에서 저절로 달리는 길이(초). 길 무늬가 이어지는 0.625초의 배수이고, 이 안에 감속이 한 번 있다 */
@@ -44,6 +37,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
   const [car, setCar] = useState(first ?? "");
   const [note, setNote] = useState("");
   const [idle, setIdle] = useState(false); // 첫 화면의 차가 서 있는지
+  const [sent, setSent] = useState(""); // 보낸 뒤의 안내. 누른 버튼 바로 아래에 보인다
   const [when, setWhen] = useState("");
   const [, draw] = useState(0);
   const live = useRef<{ practice?: Practice; motion: Motion; marks: Mark[]; t0: number; seen: number; trip: Trip; off: () => void } | null>(null);
@@ -54,7 +48,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
     return () => live.current?.off();
   }, []);
   const stop = () => { live.current?.off(); live.current = null; setIdle(true); };
-  const show = (s: Step, message = "") => { if (s !== "ride") stop(); setStep(s); setNote(message); setTrips(loadTrips()); scrollTo(0, 0); };
+  const show = (s: Step, message = "") => { if (s !== "ride") stop(); setStep(s); setNote(message); setSent(""); setTrips(loadTrips()); scrollTo(0, 0); };
   const now = () => (performance.now() - live.current!.t0) / 1000;
 
   /** 지금까지 잰 것을 기록으로. 중간에 화면이 닫혀도 남도록 달리는 동안에도 부른다 */
@@ -103,6 +97,12 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
     l.marks.push({ t, before: (l.motion.before(t) as Kind | undefined) ?? null }); navigator.vibrate?.(30); draw((n) => n + 1);
   }
 
+  /** 글과 함께, 울렁인 순간을 다시 느껴볼 링크를 보낸다 */
+  async function send(text: string, path = "") {
+    const url = location.origin + path;
+    try { if (navigator.share) await navigator.share({ text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); setSent("글과 링크를 복사했어요. 메시지에 붙여넣으세요."); } }
+    catch (e) { if ((e as Error).name !== "AbortError") setSent("보내지 못했어요. 이 화면을 캡처해 보내주세요."); }
+  }
   const open = (t: Trip) => { setTrip(t); show(t.runs.length > 1 ? "card" : "result"); };
   /** 첫 화면을 다시 열었을 때: 마지막에 잰 차와, 아직 안 재본 다음 차 */
   const last = !first && !asked ? trips[0] : undefined;
@@ -172,7 +172,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
   if (step === "result" && trip) {
     // 연습 주행이면 고른 질문에 AI가 가장 많이 추천한 차를 이어 붙인다
     const pick = (facts.asks[ask].cars[0] ?? nextCars(facts, undefined, [], 1)[0])?.[0], run = trip.runs[0], n = run.marks.length, list = causes(run), top = topOf(run), k = list[0]?.[1] ?? 0, known = trip.practice ? carOf(pick) : carNamed(trip.car);
-    const said = known && facts.cars[known.id], from = said ?? facts;
+    const feel = feelLink(trip.car, run, trip.practice), said = known && facts.cars[known.id], from = said ?? facts;
     return (
       <main className="page">
         <h1>{!n ? <>한 번도<br />울렁이지 않았어요</> : top === "none" ? <>{n}번 울렁였는데<br />큰 움직임은 없었어요</> : <>울렁 {n}번 중 {k}번이<br />{NAME[top]}였어요</>}</h1>
@@ -184,6 +184,8 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
           : <p className="tip">{n ? "운전하는 분께 부탁하고 같은 길을 다시 달려 비교해보세요." : "멀미는 늦게 오기도 해요. 더 오래 달려보면 확실해져요."}</p>}
         <p className="alert" role="alert">{note}</p>
         <button type="button" className="go" onClick={() => (trip.practice ? begin(trip) : real({ ...trip, runs: [run] }))}>{CHANGE[top].go}</button>
+        {feel && <section className="pass"><h2 className="sign">운전자는<br />이 느낌을 몰라요</h2><p>울렁인 순간의 움직임을 링크에 담아 보내요. 받은 사람이 열면 뒷자리 화면이 그때처럼 쏠리고, 누른 순간에 휴대폰이 떨려요. 안 떨리는 휴대폰에서는 화면으로만 보여요.</p>
+          <button type="button" className="go line" onClick={() => send(`[울렁] ${trip.car} 뒷자리에서 울렁인 순간이에요. 열어서 느껴보세요.`, feel)}>이 느낌 보내기</button><p className="alert" role="status">{sent}</p><a className="plain" href={feel} target="_blank">내가 먼저 느껴보기</a></section>}
         <section>{trip.practice && known ? <><h2 className="sign">진짜로 재볼 차,<br />{known.name}</h2>
             <label className="field">어떤 차를 찾으세요?<select value={ask} onChange={(e) => setAsk(e.target.value)}>{Object.entries(QUESTIONS).map(([s, name]) => <option key={s} value={s}>{name}</option>)}</select></label>
             <p className="why">{facts.asks[ask].cars.length ? <>이 질문에 AI가 가장 많이 추천한 차예요. 답변 {facts.asks[ask].answers}개 중 {facts.asks[ask].cars[0][1]}개에 나왔어요.</> : <>이 질문의 답변에는 울렁이 찾는 전기차가 없어서, 이번 주 전체에서 가장 많이 나온 차를 골랐어요.</>}</p></>
@@ -203,10 +205,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
     const ask = c.result === "less" ? change.ask : c.result === "apart" ? "비슷한 시간 동안\n다시 달려주세요" : c.result === "same" ? "바꿔도\n비슷했어요" : "이 방법은\n안 맞았어요";
     const text = `[울렁] ${trip.car} 뒷자리에서 울렁인 횟수: 처음 ${unit}${c.x}번, ${change.after} ${unit}${c.y}번. ${ask.replace("\n", " ")}${trip.practice ? " (연습 주행)" : ""}`;
     const mine = trip.practice ? undefined : carNamed(trip.car), next = nextCars(facts, mine?.id, trips.flatMap((t) => carNamed(t.car)?.id ?? []));
-    const send = async () => {
-      try { if (navigator.share) await navigator.share({ text, url: location.origin }); else { await navigator.clipboard.writeText(`${text} ${location.origin}`); setNote("글을 복사했어요. 메시지에 붙여넣으세요."); } }
-      catch (e) { if ((e as Error).name !== "AbortError") setNote("보내지 못했어요. 이 화면을 캡처해 보내주세요."); }
-    };
+    const feel = feelLink(trip.car, a, trip.practice);
     return (
       <main className="page">
         <h1>{c.result === "less" ? <>바꾸니까<br />덜 울렁였어요</> : c.result === "apart" ? <>잰 시간이 달라서<br />비교하기 일러요</> : c.result === "same" ? <>바꿔도<br />거의 그대로였어요</> : <>바꿨는데<br />더 울렁였어요</>}</h1>
@@ -214,7 +213,8 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
           <p>{trip.car} 뒷자리에서 같은 길을 두 번 달렸어요.</p>
           <dl><dt>처음</dt><dd>{c.result === "apart" && `${minutes(a.seconds)} 동안 `}{unit}{c.x}번 <Dots n={Math.round(c.x)} /></dd><dt>{change.after}</dt><dd>{c.result === "apart" && `${minutes(b.seconds)} 동안 `}{unit}{c.y}번 <Dots n={Math.round(c.y)} /></dd></dl>
           {topOf(a) === "brake" && c.softer !== null && <p>{c.softer >= 10 ? `차가 줄어드는 세기도 ${c.softer}% 약해졌어요.` : "차가 줄어드는 세기는 거의 그대로였어요. 설정이 바뀌었는지 확인해보세요."}</p>}</section>
-        <button type="button" className="go" onClick={send}>운전자에게 보내기</button>
+        <button type="button" className="go" onClick={() => send(text, feel)}>운전자에게 보내기</button><p className="alert" role="status">{sent}</p>
+        {feel && <a className="plain" href={feel} target="_blank">운전자가 받을 화면 보기</a>}
         <section><h2>다음에 타볼 차</h2>
           <p>{mine ? `${mine.name} 이름이 나온 답변에서 가장 많이 함께 나온 차예요.` : "이번 주 AI 답변에 가장 많이 나온 전기차예요."} 같은 길에서 재면 어느 뒷자리가 덜 울렁이는지 비교할 수 있어요.</p>
           <ul className="cars">{next.map(([id, n]) => <li key={id}><button type="button" onClick={() => { setCar(carOf(id)!.name); show("setup"); }}><span>{carOf(id)!.name} 재기</span><b>{n}개 답변</b></button></li>)}</ul>
@@ -246,7 +246,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
           <div className="scene"><Seat force={l?.motion.long} road={l ? t * 1.6 : undefined} /><h1 className={name.length > 6 ? "long" : undefined}>{name} 뒷자리,<br />울렁이면 누르세요</h1>
             {!idle && <button type="button" className="stop" onClick={stop}>멈추기</button>}</div>
           <Strip line={l ? l.motion.samples.map((s): [number, number] => [s[0], s[1]]) : []} marks={[]} to={LONG} />
-          <button type="button" className="push" onClick={tap}><b>{idle ? "출발" : "울렁"}</b><span>{idle ? "차 없이 20초 연습 주행" : "차가 벌써 달리고 있어요. 눌러보세요"}</span></button>
+          <button type="button" className="push" onClick={tap}><b>{idle ? "출발" : "울렁"}</b><span>{idle ? "차 없이 20초 연습 주행" : <>누르면 직전에 차가<br />어떻게 움직였는지 찾아드려요</>}</span></button>
           <button type="button" className="go" onClick={() => show("setup")}>시승차에서 진짜로 재기</button>
         </div>
       )}</div>
