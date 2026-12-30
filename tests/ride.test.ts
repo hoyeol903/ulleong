@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { causes, compare, perTen, toRun, type Mark, type Run } from "../lib/ride.ts";
 import { LONG, Practice } from "../lib/practice.ts";
 import { feelLink, readFeel } from "../lib/feel.ts";
-import { driveOf, factsOf, nextCars, tally, total } from "../lib/genrank.ts";
+import { addDrive, driveOf, driveWeek, factsOf, nextCars, tally, total } from "../lib/genrank.ts";
 import checked from "../data/checked.json" with { type: "json" };
 import { carNamed } from "../lib/cars.ts";
 import { ics } from "../lib/day.ts";
@@ -62,7 +62,7 @@ test("멀미를 말한 답변 문장은 센 개수만큼 있다", () => { assert
 test("시승 날은 하루 일정이고 해를 넘겨도 맞다", () => { const f = ics("EV3", "2026-12-31", "https://x.test"); assert.match(f, /DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101\r\n/); assert.ok(f.endsWith("END:VCALENDAR\r\n")); });
 test("시승을 권한 답변 60개는 겹치지 않고, 뒷자리를 말한 답에는 문장이 있다", () => {
   assert.deepEqual([ev.all.length, ev.sit.length, ev.space.length, family.all.length, family.sit.length, family.space.length], [43, 2, 4, 17, 7, 2]);
-  for (const a of [...ev.all, ...family.all]) { assert.equal(!!a.seat, !!a.text); assert.ok(a.week >= checked.from && a.week <= checked.to); }
+  for (const a of [...ev.all, ...family.all]) { if (a.seat) assert.ok(a.text); else if (a.text) assert.match(a.text, /뒷좌석/); assert.ok(a.week >= checked.from && a.week <= checked.to); }
 });
 test("울렁인 순간은 링크로 갔다가 그대로 돌아온다", () => {
   const link = feelLink("기아 EV3 & 롱레인지", drive(false, [5.8, 10.6, 12.3]))!, f = readFeel(link.split("#")[1])!;
@@ -74,6 +74,14 @@ test("망가진 링크는 읽지 않는다", () => {
   const ok = feelLink("EV3", drive(false, [5.8]))!.split("#")[1];
   for (const bad of ["", "car=EV3", ok.slice(0, -5), ok.replace("n=1", "n=0"), ok.replace("top=b", "top=x"), ok.replace(/&r=./, "&r=!"), ok + ".b"]) assert.equal(readFeel(bad), undefined, bad);
 });
-test("시승을 말한 답은 문장마다 뒷자리를 본다", () => {
-  assert.deepEqual(driveOf(["시승할 때 뒷좌석에 앉아보세요.", "꼭 시승해 보세요. 뒷좌석은 넓어요.", "시승기 모음. 2열", "주행거리"]), { n: 2, back: 1 });
+test("시승을 권한 답은 문장마다 무엇을 보라고 했는지 센다", () => {
+  const d = driveOf(["시승할 때 뒷좌석에 앉아보세요.", "가격을 보고 꼭 시승해 보세요. 뒷좌석은 넓어요.", "시승기 모음. 2열", "주행거리"]);
+  assert.deepEqual([d.answers, d.n, d.dry, d.look.back, d.look.price], [4, 2, 1, 1, 1]);
+});
+test("자동으로 센 시승 답변은 직접 읽은 9주 결과와 같다", async () => {
+  const { driveAll, WEEKS } = await import("../lib/week.ts"), last = WEEKS.find((w) => w.week === checked.to)!;
+  const list = WEEKS.filter((w) => w.week >= checked.from && w.week <= checked.to).map((w) => driveWeek(w)!), sum = (k: "ev" | "family") => addDrive(list.map((d) => d[k]));
+  assert.deepEqual([sum("ev").n, sum("ev").look.back, sum("family").n, sum("family").look.back], [ev.all.length, ev.said.length, family.all.length, family.said.length]);
+  assert.equal(ev.said.length, 3);
+  const all = driveAll(factsOf(last)); assert.ok(all.ev.n >= 43 && all.weeks >= 9 && all.from === checked.from);
 });

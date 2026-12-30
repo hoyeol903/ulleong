@@ -188,7 +188,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
           <button type="button" className="go line" onClick={() => send(`[울렁] ${trip.car} 뒷자리에서 울렁인 순간이에요. 열어서 느껴보세요.`, feel)}>이 느낌 보내기</button><p className="alert" role="status">{sent}</p><a className="plain" href={feel} target="_blank">내가 먼저 느껴보기</a></section>}
         <section>{trip.practice && known ? <><h2 className="sign">진짜로 재볼 차,<br />{known.name}</h2>
             <label className="field">어떤 차를 찾으세요?<select value={ask} onChange={(e) => setAsk(e.target.value)}>{Object.entries(QUESTIONS).map(([s, name]) => <option key={s} value={s}>{name}</option>)}</select></label>
-            <p className="why">{facts.asks[ask].cars.length ? <>이 질문에 AI가 가장 많이 추천한 차예요. 답변 {facts.asks[ask].answers}개 중 {facts.asks[ask].cars[0][1]}개에 나왔어요.</> : <>이 질문의 답변에는 울렁이 찾는 전기차가 없어서, 이번 주 전체에서 가장 많이 나온 차를 골랐어요.</>}</p></>
+            <p className="why">{facts.asks[ask].cars.length ? <>이 질문에 AI가 가장 많이 추천한 차예요. <a href={questionUrl(ask)}>답변 {facts.asks[ask].answers}개 중 {facts.asks[ask].cars[0][1]}개</a>에 나왔어요.</> : <>이 질문의 답변에는 울렁이 찾는 전기차가 없어서, 이번 주 전체에서 가장 많이 나온 차를 골랐어요.</>}</p></>
             : <h2>{said ? `AI의 ${known!.name} 이야기에서` : "AI의 차 추천에서"} 빠진 칸</h2>}
           <p>{said ? `이번 주 ${known!.name} 이름이 나온 답변` : "이번 주 AI의 차 추천 답변"} {from.n}개에 들어 있던 말이에요. {from.say.sick ? `멀미를 말한 답은 ${from.say.sick}개예요.` : trip.practice ? "멀미를 말한 답은 없어요. 방금 연습한 대로 뒷자리에서 재면 이 칸이 채워져요." : "멀미를 말한 답은 없어서, 방금 잰 결과로 그 칸을 채웠어요."}</p>
           <Said n={from.n} say={from.say} mine={trip.practice ? undefined : { name: "내가 잰 뒷자리", value: `울렁 ${n}번${k ? `, ${NAME[top as Kind]} ${k}번` : ""}` }} />

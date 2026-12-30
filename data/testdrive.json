@@ -55,7 +55,7 @@
  {"week":"2026-12-13","slug":"vehicles-ev-best-general","model":"GPT","seat":""},
  {"week":"2026-12-20","slug":"suvs-families-ko","model":"Gemini","seat":"sit","text":"직접 시승해 보고 2열 시트의 편안함"},
  {"week":"2026-12-20","slug":"vehicles-ev-best-general-2","model":"GPT","seat":""},
- {"week":"2026-12-20","slug":"vehicles-ev-best-general-3","model":"GPT","seat":""},
+ {"week": "2026-12-20", "slug": "vehicles-ev-best-general-3", "model": "GPT", "seat": "", "text": "짐과 뒷좌석 공간이 중요하거나 SUV를 원하면 우선 시승해 볼 만합니다"},
  {"week":"2026-12-20","slug":"vehicles-ev-best-general","model":"Claude","seat":""},
  {"week":"2026-12-20","slug":"vehicles-ev-best-general","model":"GPT","seat":""},
  {"week":"2026-12-20","slug":"vehicles-ev-best-general","model":"네이버 AI","seat":"space","text":"뒷좌석과 트렁크를 직접 확인"}

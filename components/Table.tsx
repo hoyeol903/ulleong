@@ -1,5 +1,5 @@
 import { carNamed, carOf } from "../lib/cars";
-import { QUESTIONS, type Facts } from "../lib/genrank";
+import { questionUrl, QUESTIONS, type Facts } from "../lib/genrank";
 import { perTen, type Trip } from "../lib/ride";
 import Source from "./Source";
 /** 시승표: AI가 추천한 차를 줄로 세우고, 답변에 없는 "내 뒷자리" 칸을 직접 재서 채운다 */
@@ -17,7 +17,7 @@ export default function Table({ facts, ask, trips, onAsk, onRide, onOpen }: { fa
         const c = carOf(id)!, n = cars.find(([k]) => k === id)?.[1] ?? 0, t = tripOf(id);
         return (
           <li key={id}><h3>{c.name}</h3>
-            <p>{n > 0 && <span className="pips" aria-hidden="true">{Array.from({ length: answers }, (_, i) => <i key={i} className={i < n ? "on" : undefined} />)}</span>}{n ? `답변 ${answers}개 중 ${n}개에 나옴` : "이 질문 답변에는 안 나옴"}</p>
+            <p>{n > 0 && <span className="pips" aria-hidden="true">{Array.from({ length: answers }, (_, i) => <i key={i} className={i < n ? "on" : undefined} />)}</span>}{n ? <a href={questionUrl(ask)}>답변 {answers}개 중 {n}개에 나옴</a> : "이 질문 답변에는 안 나옴"}</p>
             {t ? <button type="button" className="cell full" onClick={() => onOpen(t)}><span>내 뒷자리</span><b>{t.runs.map((r) => `${r.marks.length}번`).join(" → ")}</b></button>
               : <button type="button" className="cell" onClick={() => onRide(c.name)}><span>내 뒷자리</span><b className="do">재서 채우기</b></button>}</li>
         );

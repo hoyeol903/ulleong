@@ -1,5 +1,5 @@
 import stored from "../data/weeks.json" with { type: "json" };
-import { answers, factsOf, finishedWeeks, GenRankError, QUESTIONS, tally, type Facts, type Stale, type Week } from "./genrank.ts";
+import { addDrive, answers, driveWeek, factsOf, finishedWeeks, GenRankError, QUESTIONS, tally, type Facts, type Stale, type Week } from "./genrank.ts";
 
 export const WEEKS = stored as unknown as Week[];
 export const LAST = WEEKS.at(-1)!;
@@ -20,3 +20,9 @@ export async function current(): Promise<Facts> {
 }
 /** 그 차가 나온 질문만 */
 export const asksOf = (f: Facts, id: string) => Object.keys(f.asks).filter((s) => f.asks[s].cars.some(([c]) => c === id));
+/** 저장한 주와 방금 API로 받은 주를 더한 시승 답변. 화면의 "시승하라는 답 N개"는 모두 여기서 계산한다 */
+export function driveAll(f: Facts) {
+  const list = WEEKS.filter((w) => w.week !== f.week).map((w) => ({ week: w.week, d: driveWeek(w) })).concat({ week: f.week, d: f.drive }).flatMap(({ week, d }) => (d ? [{ week, d }] : []));
+  return { weeks: list.length, from: list[0].week, to: list.at(-1)!.week, ev: addDrive(list.map((x) => x.d.ev)), family: addDrive(list.map((x) => x.d.family)) };
+}
+export type DriveAll = ReturnType<typeof driveAll>;

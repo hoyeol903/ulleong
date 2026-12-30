@@ -27,18 +27,32 @@ export type Topic = keyof typeof TOPICS;
 export type Say = Record<Topic, number>;
 /** 답변 n개에 들어 있던 말(say)과, 같은 답변에 함께 나온 차(with) */
 export type CarTally = { n: number; say: Say; with: Record<string, number> };
-/** drive: 시승을 말한 답 수와, 같은 문장에서 뒷자리도 말한 답 수. 12월 27일보다 먼저 저장한 앱의 주에는 없을 수 있다 */
-export type Drive = { n: number; back: number };
+/** 시승을 권한 문장에 함께 나온 말. 차의 어느 자리에서 확인하는 것인지에 맞춰 그림에 놓는다 */
+export const LOOK = {
+  view: /시야|주차(?!장)|골목/, wheel: /조작|터치|버튼|소프트웨어|(주행|운전)\s*감각/, ride: /승차감/, regen: /회생\s*제동|멀미/, cargo: /트렁크|짐/,
+  back: /(뒷자리|뒷좌석|후석|[23]열)/, charge: /충전/, price: /가격|보조금|예산/, range: /주행\s*거리|전비/,
+};
+export type Look = keyof typeof LOOK;
+/** n: 시승을 권한 답, look: 그 문장에 함께 나온 말, dry: 타지 않아도 아는 가격·충전·주행거리를 하나라도 말한 답 */
+export type Drive = { answers: number; n: number; dry: number; look: Record<Look, number> };
 export type Tally = { answers: number; say: Say; cars: Record<string, CarTally>; drive?: Drive };
 export type Week = { week: string; q: Record<string, Tally> };
 type Answer = { status?: string; response_text?: string | null };
 
-/** 시승을 말한 답을 문장마다 본다. 시승기, 시승 후기, 시승 예약은 뺀다.
- *  손으로 읽은 9주(전기차 43개 중 2개)와 견주면 44개 중 3개로, 하나씩 많이 센다 */
-const GO = /시승(?!기|\s*(후기|기록|차량|신청|예약))/, REAR = /뒷자리|뒷좌석|후석|[23]열/;
+/** API로 받은 답변에서 시승을 권한 답을 센다. 시승기, 시승 후기, 시승 예약은 뺀다.
+ *  9주 답변을 읽고 나눈 표(data/testdrive.json)와 견주면 시승을 권한 답 수는 43개와 17개로 같다. 뒷자리는 말이 나오기만 해도 세므로 전기차가 3개로, 앉아보라고 한 2개보다 하나 많다 */
+const GO = /시승(?!기|·|\s*(후기|기록|차량|신청|예약))/;
 export function driveOf(texts: string[]): Drive {
-  const lines = texts.map((t) => t.replace(/https?:[^)\s]+/g, "").split(/\n|(?<=[.!?])\s/).filter((s) => GO.test(s))).filter((l) => l.length);
-  return { n: lines.length, back: lines.filter((l) => l.some((s) => REAR.test(s))).length };
+  const lines = texts.map((t) => t.replace(/https?:[^)\s]+/g, "").split(/\n|(?<=[.!?])\s|(?<=[.!?]\*\*)\s/).filter((s) => GO.test(s))).filter((l) => l.length);
+  const has = (l: string[], k: Look) => l.some((s) => LOOK[k].test(s)), keys = Object.keys(LOOK) as Look[];
+  return { answers: texts.length, n: lines.length, dry: lines.filter((l) => has(l, "price") || has(l, "charge") || has(l, "range")).length, look: Object.fromEntries(keys.map((k) => [k, lines.filter((l) => has(l, k)).length])) as Record<Look, number> };
+}
+export const addDrive = (list: Drive[]): Drive => list.reduce((a, b) => ({ answers: a.answers + b.answers, n: a.n + b.n, dry: a.dry + b.dry, look: Object.fromEntries((Object.keys(LOOK) as Look[]).map((k) => [k, a.look[k] + b.look[k]])) as Record<Look, number> }), driveOf([]));
+/** 한 주의 답변을 전기차 질문 6개와 가족용 SUV 질문으로 나눠 더한다. 옛 규칙으로 저장한 주면 undefined */
+export const FAMILY = "suvs-families-ko";
+export function driveWeek(w: Week): { ev: Drive; family: Drive } | undefined {
+  const q = Object.entries(w.q); if (!q.length || q.some(([, t]) => !t.drive?.look)) return;
+  return { ev: addDrive(q.filter(([s]) => s !== FAMILY).map(([, t]) => t.drive!)), family: addDrive(q.filter(([s]) => s === FAMILY).map(([, t]) => t.drive!)) };
 }
 export function tally(texts: string[]): Tally {
   const say = (list: string[]) => Object.fromEntries(Object.entries(TOPICS).map(([k, t]) => [k, list.filter((x) => t.find.test(x)).length])) as Say;
@@ -53,7 +67,7 @@ export function tally(texts: string[]): Tally {
 export const total = (w: Week, key: "answers" | Topic) => Object.values(w.q).reduce((n, q) => n + (key === "answers" ? q.answers : q.say[key]), 0);
 
 /** 화면에 넘기는 한 주의 집계. 질문 7개를 합친 것과 질문마다 나온 차 */
-export type Facts = { week: string; stale: Stale; n: number; say: Say; cars: Record<string, CarTally>; asks: Record<string, { answers: number; cars: [string, number][] }>; /** 전기차를 물은 질문 6개 */ drive?: Drive & { answers: number } };
+export type Facts = { week: string; stale: Stale; n: number; say: Say; cars: Record<string, CarTally>; asks: Record<string, { answers: number; cars: [string, number][] }>; /** 이번 주에 시승을 권한 답 */ drive?: { ev: Drive; family: Drive } };
 export type Stale = "" | "slow" | "limit" | "empty" | "fail";
 const add = (a: Record<string, number>, b: Record<string, number>) => { for (const k in b) a[k] = (a[k] ?? 0) + b[k]; };
 export function factsOf(w: Week, stale: Stale = ""): Facts {
@@ -63,8 +77,7 @@ export function factsOf(w: Week, stale: Stale = ""): Facts {
     f.asks[slug] = { answers: t.answers, cars: Object.entries(t.cars).map(([id, c]): [string, number] => [id, c.n]).sort((a, b) => b[1] - a[1]) };
     for (const [id, c] of Object.entries(t.cars)) { const to = (f.cars[id] ??= { n: 0, say: {} as Say, with: {} }); to.n += c.n; add(to.say, c.say); add(to.with, c.with); }
   }
-  const ev = Object.entries(w.q).filter(([s]) => s !== "suvs-families-ko").map(([, t]) => t);
-  if (ev.every((t) => t.drive)) f.drive = ev.reduce((d, t) => ({ answers: d.answers + t.answers, n: d.n + t.drive!.n, back: d.back + t.drive!.back }), { answers: 0, n: 0, back: 0 });
+  f.drive = driveWeek(w);
   return f;
 }
 /** 다음에 타볼 차: AI가 같은 답변에서 함께 말한 횟수가 많은 순서. 이미 잰 차는 뺀다 */
