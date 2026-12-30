@@ -1,4 +1,4 @@
-import checked from "../../data/checked.json";
+import { ev } from "../../lib/testdrive";
 import { ogImage, ogSize } from "../../lib/og";
-export const alt = "멀미가 걱정이면 AI의 답은 BMW, 회생제동을 낮추라는 답은 0개"; export const size = ogSize; export const contentType = "image/png";
-export default function Image() { return ogImage(["멀미가 걱정이면", "AI의 답은 BMW", `회생제동 낮추기 ${checked.lower}개`]); }
+export const alt = `시승하라는 답 ${ev.all.length}개, 뒷자리에 앉아보라는 답 ${ev.sit.length}개`; export const size = ogSize; export const contentType = "image/png";
+export default function Image() { return ogImage(["시승하라는 답", `${ev.all.length}개, 뒷자리도`, `앉아보라는 답 ${ev.sit.length}개`]); }

@@ -70,6 +70,17 @@ h2.sign { font-family:var(--font-sign),sans-serif; font-weight:400; font-size:28
 .hole { display:flex; justify-content:space-between; align-items:center; gap:14px; margin:16px 0 12px; padding:14px 16px; border:2px dashed var(--ink); font-size:18px; } .hole b { flex:none; font:400 32px var(--font-sign),sans-serif; }
 .two li { grid-template-columns:5.4em 1fr 3.4em; } .two .bar { height:24px; }
 .links { display:flex; flex-wrap:wrap; gap:0 18px; margin:4px 0 0; padding:0; list-style:none; } .links a { display:inline-flex; align-items:center; min-height:44px; min-width:44px; }
+/* 시승을 권한 답변 43개. 차 한 대가 답 하나이고, 연두색 뒷자리는 앉아보라고 한 답이다. 색을 못 봐도 채운 자리, 실선, 점선으로 구분된다 */
+.lot { display:grid; grid-template-columns:repeat(9,1fr); gap:10px 7px; margin:18px 0; } .lot svg { display:block; width:100%; }
+.key { margin:0 0 16px; padding:0; list-style:none; border-top:2px solid var(--ink); } .key li { display:grid; grid-template-columns:26px 1fr auto; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--mid); } .key svg { display:block; width:26px; } .key b { font:400 24px var(--font-sign),sans-serif; }
+.ratio li { grid-template-columns:5.4em 1fr 6.4em; } .ratio .bar { height:24px; }
+.read section>h2 { font:400 25px/1.35 var(--font-sign),sans-serif; }
+/* 새 답변을 못 받았을 때. 점선은 이 앱에서 늘 "비어 있음"이다 */
+.notice { margin:20px 0 0; padding:12px 14px; border:2px dashed var(--ink); color:var(--ink); } .source .notice { margin:8px 0; } .read>.notice+* { margin-top:24px; }
+.pips { display:flex; gap:4px; margin:4px 0; } .pips i { width:14px; height:10px; border:2px solid var(--mid); } .pips .on { background:var(--mid); }
+.why { margin-top:10px; } .cell.fill { width:100%; min-height:76px; margin:14px 0; text-align:center; }
+summary { min-height:44px; padding:9px 0; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.links.wide { display:block; border-top:2px solid var(--ink); } .links.wide li { border-bottom:1px solid var(--mid); } .links.wide a { display:flex; min-height:50px; text-decoration:none; } .links.wide a::after { content:"보기"; margin-left:auto; text-decoration:underline; text-underline-offset:3px; }
 /* 넓은 화면: 누르는 쪽은 왼쪽에 두고 표는 오른쪽에서 읽는다 */
 @media (min-width:900px) {
   .page.home { display:grid; grid-template-columns:400px minmax(0,460px); justify-content:center; gap:0 56px; max-width:none; padding-top:36px; }

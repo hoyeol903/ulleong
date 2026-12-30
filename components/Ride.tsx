@@ -9,6 +9,7 @@ import { day, ics } from "../lib/day";
 import { LONG, Practice } from "../lib/practice";
 import { causes, compare, NAME, perTen, toRun, type Kind, type Mark, type Run, type Trip } from "../lib/ride";
 import { loadTrips, removeTrip, saveTrip } from "../lib/trips";
+import DataNotice from "./DataNotice";
 import Said from "./Said";
 import Seat from "./Seat";
 import Source from "./Source";
@@ -120,6 +121,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
   // 첫 화면의 차가 달리는 동안 읽는 쪽까지 다시 그리지 않는다
   const read = useMemo(() => (
     <div className="read">
+      <DataNotice stale={facts.stale} week={facts.week} />
       {lead}
       <Table facts={facts} ask={ask} trips={trips} onAsk={setAsk} onRide={(name) => { setCar(name); show("setup"); }} onOpen={open} />
       {trips.length > 0 && <section className="mine"><h2>내가 재본 차</h2><ul>{trips.map((t) => (
@@ -168,7 +170,8 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
   );
 
   if (step === "result" && trip) {
-    const run = trip.runs[0], n = run.marks.length, list = causes(run), top = topOf(run), k = list[0]?.[1] ?? 0, known = trip.practice ? undefined : carNamed(trip.car);
+    // 연습 주행이면 고른 질문에 AI가 가장 많이 추천한 차를 이어 붙인다
+    const pick = (facts.asks[ask].cars[0] ?? nextCars(facts, undefined, [], 1)[0])?.[0], run = trip.runs[0], n = run.marks.length, list = causes(run), top = topOf(run), k = list[0]?.[1] ?? 0, known = trip.practice ? carOf(pick) : carNamed(trip.car);
     const said = known && facts.cars[known.id], from = said ?? facts;
     return (
       <main className="page">
@@ -177,13 +180,17 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
         <Strip line={run.line} marks={run.marks} to={run.seconds} />
         {n > 0 && <ul className="ways">{list.map(([kind, c]) => <li key={kind}><span>{NAME[kind]}</span><span>{c}번</span><Dots n={c} /></li>)}{run.marks.some((m) => !m.before) && <li><span>큰 움직임 없음</span><span>{run.marks.filter((m) => !m.before).length}번</span></li>}</ul>}
         {top === "brake" ? <div className="tip"><p><b>가속 페달에서 발만 떼도 차가 줄어드는 게 회생제동이에요.</b> 전기차는 이 세기를 낮출 수 있어요.</p>
-          {trip.practice ? <p>현대·기아 전기차 7종은 오른쪽 패들을 한 번 당기면 한 단계 내려가요.</p> : known?.manual ? <p>{known.name}: 운전자가 오른쪽 패들을 짧게 한 번 당기면 한 단계 내려가요. {known.manual.hold}<br /><a href={known.manual.url}>{known.maker} 설명서 보기</a></p> : <p>이 차의 방법은 확인하지 못했어요. 시승 직원에게 &ldquo;회생제동을 한 단계 낮춰주세요&rdquo;라고 말해보세요.</p>}</div>
+          {known?.manual ? <p>{trip.practice ? `AI가 많이 추천한 ${known.name}의 경우,` : `${known.name}:`} 운전자가 오른쪽 패들을 짧게 한 번 당기면 한 단계 내려가요. {known.manual.hold}<br /><a href={known.manual.url}>{known.maker} 설명서 보기</a></p> : <p>이 차의 방법은 확인하지 못했어요. 시승 직원에게 &ldquo;회생제동을 한 단계 낮춰주세요&rdquo;라고 말해보세요.</p>}</div>
           : <p className="tip">{n ? "운전하는 분께 부탁하고 같은 길을 다시 달려 비교해보세요." : "멀미는 늦게 오기도 해요. 더 오래 달려보면 확실해져요."}</p>}
         <p className="alert" role="alert">{note}</p>
         <button type="button" className="go" onClick={() => (trip.practice ? begin(trip) : real({ ...trip, runs: [run] }))}>{CHANGE[top].go}</button>
-        <section><h2>{said ? `AI의 ${known!.name} 이야기에서` : "AI의 차 추천에서"} 빠진 칸</h2>
-          <p>{said ? `이번 주 ${known!.name} 이름이 나온 답변` : "이번 주 AI의 차 추천 답변"} {from.n}개에 들어 있던 말이에요. {from.say.sick ? `멀미를 말한 답은 ${from.say.sick}개예요.` : trip.practice ? "멀미를 말한 답은 없어요. 시승차에서 재면 이 칸을 채울 수 있어요." : "멀미를 말한 답은 없어서, 방금 잰 결과로 그 칸을 채웠어요."}</p>
-          <Said n={from.n} say={from.say} mine={{ name: trip.practice ? "연습으로 잰 뒷자리" : "내가 잰 뒷자리", value: `울렁 ${n}번${k ? `, ${NAME[top as Kind]} ${k}번` : ""}` }} />
+        <section>{trip.practice && known ? <><h2 className="sign">진짜로 재볼 차,<br />{known.name}</h2>
+            <label className="field">어떤 차를 찾으세요?<select value={ask} onChange={(e) => setAsk(e.target.value)}>{Object.entries(QUESTIONS).map(([s, name]) => <option key={s} value={s}>{name}</option>)}</select></label>
+            <p className="why">{facts.asks[ask].cars.length ? <>이 질문에 AI가 가장 많이 추천한 차예요. 답변 {facts.asks[ask].answers}개 중 {facts.asks[ask].cars[0][1]}개에 나왔어요.</> : <>이 질문의 답변에는 울렁이 찾는 전기차가 없어서, 이번 주 전체에서 가장 많이 나온 차를 골랐어요.</>}</p></>
+            : <h2>{said ? `AI의 ${known!.name} 이야기에서` : "AI의 차 추천에서"} 빠진 칸</h2>}
+          <p>{said ? `이번 주 ${known!.name} 이름이 나온 답변` : "이번 주 AI의 차 추천 답변"} {from.n}개에 들어 있던 말이에요. {from.say.sick ? `멀미를 말한 답은 ${from.say.sick}개예요.` : trip.practice ? "멀미를 말한 답은 없어요. 방금 연습한 대로 뒷자리에서 재면 이 칸이 채워져요." : "멀미를 말한 답은 없어서, 방금 잰 결과로 그 칸을 채웠어요."}</p>
+          <Said n={from.n} say={from.say} mine={trip.practice ? undefined : { name: "내가 잰 뒷자리", value: `울렁 ${n}번${k ? `, ${NAME[top as Kind]} ${k}번` : ""}` }} />
+          {trip.practice && known && <button type="button" className="cell fill" onClick={() => { setCar(known.name); show("setup"); }}><span>{known.name} 내 뒷자리</span><b className="do">시승차에서 재서 채우기</b></button>}
           <Source week={facts.week} stale={facts.stale} slugs={said ? Object.keys(facts.asks).filter((s) => facts.asks[s].cars.some(([id]) => id === known!.id)) : undefined} /></section>
         <button type="button" className="plain" onClick={() => show("home")}>첫 화면으로</button>
         <p className="small">누르기 전 4초 동안의 움직임 중 세고 가까운 것을 골랐어요. 울렁인 원인이라고 단정할 수는 없어요.{trip.practice ? " 이 길은 연습용으로 만든 거예요." : " 두 번째는 이미 속이 불편할 수 있으니 쉬었다 타세요."}</p>

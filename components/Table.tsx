@@ -17,14 +17,14 @@ export default function Table({ facts, ask, trips, onAsk, onRide, onOpen }: { fa
         const c = carOf(id)!, n = cars.find(([k]) => k === id)?.[1] ?? 0, t = tripOf(id);
         return (
           <li key={id}><h3>{c.name}</h3>
-            <p>{n ? `답변 ${answers}개 중 ${n}개에 나옴` : "이 질문 답변에는 안 나옴"}</p>
+            <p>{n > 0 && <span className="pips" aria-hidden="true">{Array.from({ length: answers }, (_, i) => <i key={i} className={i < n ? "on" : undefined} />)}</span>}{n ? `답변 ${answers}개 중 ${n}개에 나옴` : "이 질문 답변에는 안 나옴"}</p>
             {t ? <button type="button" className="cell full" onClick={() => onOpen(t)}><span>내 뒷자리</span><b>{t.runs.map((r) => `${r.marks.length}번`).join(" → ")}</b></button>
               : <button type="button" className="cell" onClick={() => onRide(c.name)}><span>내 뒷자리</span><b className="do">재서 채우기</b></button>}</li>
         );
       })}</ul>
       {rates.length > 1 ? <p className="now">10분에 울렁인 횟수는 {rates.map((x) => `${x.name} ${x.r}번`).join(", ")}이에요. 같은 사람이 비슷한 길을 달렸을 때만 비교하세요.</p>
         : <p className="now">{filled ? `${filled}대를 채웠어요. 다음 시승차에서 한 칸 더 채우면 두 차를 비교해드려요.` : "두 대를 채우면 어느 차 뒷자리가 덜 울렁였는지 비교해드려요."}</p>}
-      <Source week={facts.week} stale={facts.stale} slugs={[ask]} />
+      <Source week={facts.week} slugs={[ask]} />
     </section>
   );
 }

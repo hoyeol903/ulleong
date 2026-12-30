@@ -1,5 +1,6 @@
 /** 화면에 쓴 숫자를 원문과 대조할 때 쓴다. data/raw가 있어야 한다 */
 import fs from "node:fs";
+import list from "../data/testdrive.json" with { type: "json" };
 import { SICK } from "../lib/genrank.ts";
 const raw = new URL("../data/raw/", import.meta.url);
 const all = fs.readdirSync(raw).flatMap((f) => (JSON.parse(fs.readFileSync(new URL(f, raw), "utf8")) as { model: string; text: string }[]).map((a) => ({ ...a, f })));
@@ -14,3 +15,7 @@ const near = /(뒷자리|뒷좌석|2열).{0,14}(넓|공간|레그룸|거주성|�
 const cargo = /(뒷좌석을 접으면|2열을 접었을 때)/;
 const room = all.filter((a) => [...a.text.matchAll(new RegExp(near, "g"))].some((m) => !cargo.test(a.text.slice(Math.max(0, m.index - 1), m.index + 12))));
 console.log(`\n뒷자리 공간: ${room.length}개`);
+/** 시승을 권한 답(data/testdrive.json). 옮긴 문장이 원문에 그대로 있는지, 시승이란 낱말이 나온 답이 66개인지 본다 */
+const flat = (s: string) => s.replace(/\*\*/g, "").replace(/\s+/g, " "), drive = all.filter((a) => /시승/.test(a.text));
+const lost = list.filter((l) => l.text && !drive.some((a) => a.f === `${l.week}_${l.slug}.json` && flat(a.text).includes(l.text!)));
+console.log(`\n시승: 답변 ${drive.length}개 중 권한 답 ${list.length}개, 원문에 없는 문장 ${lost.length}개`);
