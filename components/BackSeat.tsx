@@ -39,7 +39,7 @@ export default function BackSeat({ drive, short }: { drive: DriveAll; /** 첫 �
     <>
       <p>{drive.weeks}주 동안 전기차를 물은 AI 답변에서 셌어요. 차 한 대가 답 하나예요. 뒷자리까지 채워진 차는 {ev.look.back}대뿐이에요.</p>
       <div className="lot" role="img" aria-label={`시승을 권한 답 ${ev.n}개 중 뒷자리도 말한 답 ${ev.look.back}개`}>{Array.from({ length: ev.n }, (_, i) => <Car key={i} full={i < ev.look.back} />)}</div>
-      {short ? <><p className="after"><b>{ev.dry}개는 타보지 않아도 아는 것</b>(가격, 충전, 주행거리)을 말했어요. 가족용 SUV를 물으면 {family.n}개 중 {family.look.back}개가 뒷자리를 말했어요. <Link href="/finding">자세히 보기</Link></p></> : <>
+      {short ? <><p className="after"><b>{ev.dry}개는 타보지 않아도 아는 것</b>(가격, 충전, 주행거리)을 말했어요. <a href={questionUrl(FAMILY)}>가족용 SUV</a>를 물으면 {family.n}개 중 {family.look.back}개가 뒷자리를 말했어요. <Link href="/finding">자세히 보기</Link></p></> : <>
       {source}
       <h3>그럼 시승 때 무엇을 보라고 했을까요?</h3>
       <p><b>{ev.dry}개는 타보지 않아도 아는 것</b>을 말했어요. 충전 {ev.look.charge}개, 가격 {ev.look.price}개, 주행거리 {ev.look.range}개예요. 앉아봐야 아는 뒷자리는 {ev.look.back}개예요.</p>
