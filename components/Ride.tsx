@@ -163,7 +163,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
         <h1>{mine?.name ?? "내 차"}에서<br />해볼 방법 2가지</h1>
         <label className="field">타는 차<select value={mine?.id ?? ""} onChange={(e) => setCar(carOf(e.target.value)?.name ?? "")}><option value="">목록에 없는 차</option>{CARS.map((c) => <option key={c.id} value={c.id}>{c.maker} {c.name}</option>)}</select></label>
         {all && <><div className="hole gap"><span>차 추천 답변 {all.answers}개 중<br />회생제동을 낮춰보라는 답</span><b>{all.lower}개</b></div>
-          <p>AI가 빠뜨린 방법을 설명서와 논문에서 찾았어요. 같은 길을 방법만 바꿔 달려보세요.</p></>}
+          <p>AI가 빠뜨린 방법을 설명서와 논문에서 찾았어요. 같은 길을 방법만 바꿔 달려보세요.</p><Source from={all.from} week={all.to} /></>}
         <ol className="way">
           <li><h2>그대로 달리기</h2><p>평소처럼 달려서 기준을 만들어요.</p></li>
           <li><h2>회생제동 한 단계 낮추기</h2>{mine?.manual ? <p>운전자가 오른쪽 패들을 짧게 한 번 당겨요. {mine.manual.hold}<br /><a href={mine.manual.url}>{mine.maker} {mine.name} {mine.manual.year}년형 설명서</a></p>
@@ -173,7 +173,6 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
         <button type="button" className="go" onClick={() => show("setup")}>1번부터 재기</button>
         <button type="button" className="go line" onClick={() => { setTrip(null); show("sound"); }}>소리 먼저 들어보기</button>
         <button type="button" className="plain" onClick={() => show("home")}>돌아가기</button>
-        {all && <Source from={all.from} week={all.to} />}
       </main>
     );
   }
@@ -242,7 +241,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
           <p>{trip.car} 뒷자리에서 같은 길을 {trip.runs.length}번 달렸어요.</p>
           <dl><dt>그대로</dt><dd>{said(as)} <Dots n={Math.round(count(as) ?? as.marks.length)} /></dd>
             {tried.map((r) => <Fragment key={r.way}><dt>{r.info.name}</dt><dd>{said(r.run)} <Dots n={Math.round(count(r.run) ?? r.run.marks.length)} /></dd></Fragment>)}
-            {left.map((w) => <Fragment key={w}><dt>{w === "sound" ? SOUND.name : change.name}</dt><dd><span className="empty">{trip.practice ? "진짜 차에서 채우는 빈칸" : "빈칸"}</span></dd></Fragment>)}</dl>
+            {left.map((w) => <Fragment key={w}><dt>{w === "sound" ? SOUND.name : change.name}</dt><dd><span className="empty">{trip.practice ? "실제 차에서 재요" : "아직 안 재봤어요"}</span></dd></Fragment>)}</dl>
           {topOf(as) === "brake" && soft && soft.softer !== null && <p>{soft.softer >= 10 ? `회생제동을 바꾼 주행에서는 차가 줄어드는 세기도 ${soft.softer}% 약해졌어요.` : "차가 줄어드는 세기는 거의 그대로였어요. 설정이 바뀌었는지 확인해보세요."}</p>}
           {!trip.practice && c.times < 2 && <p className="small">한 번씩 잰 결과라 우연일 수 있어요. 한 번 더 재면 더 믿을 수 있어요.</p>}</section>
         <button type="button" className="go" onClick={() => send(text, feel)}>운전자에게 보내기</button><p className="alert" role="status">{sent || note}</p>
@@ -279,8 +278,8 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
         <div className="stage">
           <div className="scene"><Seat force={l?.motion.long} road={l ? t * 1.6 : undefined} /><h1 className={name.length > 8 ? "long" : undefined}>{name}에서<br />덜 울렁이는 법 찾기</h1>
             {!idle && <button type="button" className="stop" onClick={stop}>멈추기</button>}</div>
-          <ol className="try" aria-label="해볼 방법"><li className="on"><b>그대로</b><span>{idle ? "먼저" : "지금"}</span></li><li><b>회생제동<br />낮추기</b><span>빈칸</span></li><li><b>소리 1분</b><span>빈칸</span></li></ol>
-          <button type="button" className="push" onClick={tap}><b>{idle ? "출발" : "울렁"}</b><span>{idle ? "차 없이 20초 연습 주행" : <>뒷자리에서 울렁일 때마다<br />누르세요</>}</span></button>
+          <ol className="try" aria-label="해볼 방법"><li className="on"><b>그대로</b><span>{idle ? "먼저" : "지금"}</span></li><li><b>회생제동<br />낮추기</b><span>두 번째</span></li><li><b>소리 1분</b><span>세 번째</span></li></ol>
+          <button type="button" className="push" onClick={tap}><b>{idle ? "출발" : "울렁"}</b><span>{idle ? "차 없이 20초 연습 주행" : <>전기차 뒷자리에서<br />울렁일 때마다 누르세요</>}</span></button>
           <button type="button" className="go" onClick={() => show("ways")}>{first ? `${first} 진짜로 재기` : "내 차 고르고 진짜로 재기"}</button>
         </div>
       )}</div>

@@ -2,7 +2,7 @@ import { carNamed, carOf } from "../lib/cars";
 import { questionUrl, QUESTIONS, type Facts } from "../lib/genrank";
 import { perTen, results, type Trip } from "../lib/ride";
 import Source from "./Source";
-/** 시승표: AI가 추천한 차를 줄로 세우고, 답변에 없는 "내 뒷자리" 칸을 직접 재서 채운다 */
+/** 시승표: AI가 추천한 차를 줄로 세우고, 답변에 없는 "내 처방" 칸을 직접 재서 채운다 */
 export default function Table({ facts, ask, trips, onAsk, onRide, onOpen }: { facts: Facts; ask: string; trips: Trip[]; onAsk: (slug: string) => void; onRide: (car: string) => void; onOpen: (t: Trip) => void }) {
   const { answers, cars } = facts.asks[ask], tripOf = (id: string) => trips.find((t) => carNamed(t.car)?.id === id);
   const top = cars.slice(0, 4), ids = [...new Set([...top.map(([id]) => id), ...trips.map((t) => carNamed(t.car)?.id).filter((v): v is string => !!v)])];
@@ -17,7 +17,7 @@ export default function Table({ facts, ask, trips, onAsk, onRide, onOpen }: { fa
         const c = carOf(id)!, best = tripOf(id) && results(tripOf(id)!.runs).best, n = cars.find(([k]) => k === id)?.[1] ?? 0, t = tripOf(id);
         return (
           <li key={id}><h3>{c.name}</h3>
-            <p>{n > 0 && <span className="pips" aria-hidden="true">{Array.from({ length: answers }, (_, i) => <i key={i} className={i < n ? "on" : undefined} />)}</span>}{n ? <a href={questionUrl(ask)}>답변 {answers}개 중 {n}개에 나옴</a> : "이 질문 답변에는 안 나옴"}<br />{c.manual ? <a href={c.manual.url}>설명서: 오른쪽 패들로 낮춤</a> : "설명서에서 방법 확인 못 함"}</p>
+            <p>{n > 0 && <span className="pips" aria-hidden="true">{Array.from({ length: answers }, (_, i) => <i key={i} className={i < n ? "on" : undefined} />)}</span>}{n ? <a href={questionUrl(ask)}>답변 {answers}개 중 {n}개에 나옴</a> : "이 질문 답변에는 안 나옴"}{c.manual && <><br /><a href={c.manual.url}>설명서: 오른쪽 패들로 낮춤</a></>}</p>
             {t ? <button type="button" className="cell full" onClick={() => onOpen(t)}><span>내 처방</span><b>{best ? best.info.name : t.runs.map((r) => `${r.marks.length}번`).join(" → ")}</b></button>
               : <button type="button" className="cell" onClick={() => onRide(c.name)}><span>내 처방</span><b className="do">재서 채우기</b></button>}</li>
         );

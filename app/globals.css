@@ -1,8 +1,8 @@
 /* 울렁의 화면 기준
-   색    차 안처럼 짙은 녹색(ink)과 회녹색(seat). 연두색(sick)은 울렁 버튼, 채워진 뒷자리, 답변 속 "멀미"에만 쓴다
+   색    차 안처럼 짙은 녹색(ink)과 회녹색(seat). 연두색(sick)은 울렁 버튼, 울렁인 횟수, 채워진 칸, 켜진 소리, 답변 속 "멀미"에만 쓴다
    글자  여섯 단계만 쓴다. 제목과 숫자는 Gasoek One, 읽는 글은 IBM Plex Sans KR 16px부터
    모양  둥근 모서리와 그림자는 쓰지 않는다. 점선은 언제나 빈칸, 실선은 채운 칸이다
-   순서  누르기 → 방법 바꿔 비교하기 → AI가 빠뜨린 것 → 이번 주 차 고르기. 누르는 곳은 높이 44px 이상 */
+   순서  누르기 → 방법 바꿔 비교하기 → AI가 빠뜨린 것 → 이번 주 차 고르기. 버튼과 따로 놓인 링크는 높이 44px 이상(문장 속 링크는 글줄 높이) */
 :root {
   --seat:#d5dfda; --ink:#16322b; --mid:#4b645c; --bag:#fbfcfa; --sick:#cfe03a;
   --t-lead:18px; --t-sub:20px; --t-title:27px; --t-head:34px; --t-act:60px;
@@ -107,9 +107,9 @@ h2.sign { font-family:var(--font-sign),sans-serif; font-weight:400; font-size:va
   .stage .strip { grid-area:2/1; height:92px; } .stage .push { grid-area:1/2; min-height:0; } .stage .go { grid-area:2/2; } .stage.back { display:flex; }
 }
 /* 내 차 처방: 방법 세 칸, 차마다 다른 방법, 소리 1분 */
-.try { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:0; padding:10px 16px; list-style:none; background:var(--bag); } .try li { display:grid; align-content:space-between; min-height:84px; padding:6px 8px; border:2px dashed var(--ink); line-height:1.35; } .try .on { border-style:solid; background:var(--ink); color:var(--bag); }
-.way { margin:18px 0; padding:0; list-style:none; border-top:2px solid var(--ink); counter-reset:way; } .way li { position:relative; padding:14px 0 14px 44px; border-bottom:1px solid var(--mid); } .way li::before { counter-increment:way; content:counter(way); position:absolute; left:0; top:15px; font:400 var(--t-head)/1 var(--font-sign),sans-serif; } .way p { margin:0; } .way a { display:inline-block; padding:9px 0; }
+.try { display:grid; grid-template-columns:repeat(3,1fr); gap:0; margin:0; padding:10px 16px; list-style:none; background:var(--bag); } .try li { display:grid; align-content:space-between; min-height:84px; padding:6px 10px; border:solid var(--ink); border-width:2px 0; line-height:1.35; } .try li + li + li { border-left:1px solid var(--mid); } .try .on { background:var(--ink); color:var(--bag); }
+.way { margin:18px 0; padding:0; list-style:none; border-top:2px solid var(--ink); counter-reset:way; } .way li { position:relative; padding:14px 0 14px 44px; border-bottom:1px solid var(--mid); } .way li::before { counter-increment:way; content:counter(way); position:absolute; left:0; top:15px; font:400 var(--t-head)/1 var(--font-sign),sans-serif; } .way p { margin:0; } .way a { display:inline-block; padding:10px 0; }
 .empty { padding:0 10px; border:2px dashed var(--ink); } .hole.gap b { font-size:40px; }
 .sound { display:flex; flex-direction:column; min-height:100svh; background:var(--ink); color:var(--bag); } .sound svg { display:block; width:calc(100% + 32px); margin:6px -16px 0; } .sound path { fill:none; stroke:var(--mid); stroke-width:6; } .sound .on path { stroke:var(--sick); } .sound .sec { margin:4px 0 12px; font:400 88px/1.2 var(--font-sign),sans-serif; text-align:center; } .sound ul { margin:4px 0 12px; padding-left:1.2em; } .sound li { margin:6px 0; } .sound .end { margin-top:auto; } .sound .go { background:var(--bag); color:var(--ink); } .sound :focus-visible { outline-color:var(--bag); }
 body:has(.sound) .site { display:none; }
-.steps a { display:inline-block; padding:9px 0; }
+.steps a { display:inline-block; padding:10px 0; }

@@ -33,22 +33,25 @@ function Plan({ look }: { look: Record<Look, number> }) {
 const Ratio = ({ name, slug, n, all }: { name: string; slug?: string; n: number; all: number }) => <li><span>{slug ? <a href={questionUrl(slug)}>{name}</a> : name}</span><span className="bar" aria-hidden="true"><i style={{ width: `${(n / Math.max(1, all)) * 100}%` }} /></span><b>{all}개 중 {n}개</b></li>;
 
 /** 이 앱이 있는 이유: AI는 전기차를 시승하라면서 뒷자리를 거의 말하지 않는다. 숫자는 모두 API 답변에서 계산한다(lib/week.ts driveAll) */
-export default function BackSeat({ drive, short }: { drive: DriveAll; /** 첫 화면에서는 그림 하나만. 출처는 첫 화면이 붙인다 */ short?: boolean }) {
+export default function BackSeat({ drive, short }: { drive: DriveAll; /** 첫 화면에서는 그림과 근거 문장까지만 */ short?: boolean }) {
   const { ev, family } = drive, source = <Source from={drive.from} week={drive.to} slugs={Object.keys(QUESTIONS).filter((s) => s !== FAMILY)} />;
+  const said = <>
+    <h3>뒷자리를 말한 문장</h3>
+    <p>{day(read.said[0].week)}부터 {day(read.said.at(-1)!.week)}까지 {read.said.length}개예요. 그중 시승하며 앉아보거나 비교하라고 한 답은 {read.sit.length}개예요.</p>
+    {read.said.map((a) => <blockquote key={a.week}><p>&ldquo;{a.text}&rdquo;</p><footer>{a.model}, {day(a.week)} <a href={questionUrl(a.slug)}>{QUESTIONS[a.slug]} 질문</a></footer></blockquote>)}
+  </>;
   return (
     <>
       <p>{drive.weeks}주 동안 전기차를 물은 AI 답변에서 셌어요. 차 한 대가 답 하나예요. 뒷자리까지 채워진 차는 {ev.look.back}대뿐이에요.</p>
       <div className="lot" role="img" aria-label={`시승을 권한 답 ${ev.n}개 중 뒷자리도 말한 답 ${ev.look.back}개`}>{Array.from({ length: ev.n }, (_, i) => <Car key={i} full={i < ev.look.back} />)}</div>
-      {short ? <><p className="after"><b>{ev.dry}개는 타보지 않아도 아는 것</b>(가격, 충전, 주행거리)을 말했어요. <a href={questionUrl(FAMILY)}>가족용 SUV</a>를 물으면 {family.n}개 중 {family.look.back}개가 뒷자리를 말했어요. <Link href="/finding">자세히 보기</Link></p></> : <>
       {source}
+      {short ? <><p className="after"><b>{ev.dry}개는 타보지 않아도 아는 것</b>(가격, 충전, 주행거리)을 말했어요. <a href={questionUrl(FAMILY)}>가족용 SUV</a>를 물으면 {family.n}개 중 {family.look.back}개가 뒷자리를 말했어요. <Link href="/finding">자세히 보기</Link></p>{said}</> : <>
       <h3>그럼 시승 때 무엇을 보라고 했을까요?</h3>
       <p><b>{ev.dry}개는 타보지 않아도 아는 것</b>을 말했어요. 충전 {ev.look.charge}개, 가격 {ev.look.price}개, 주행거리 {ev.look.range}개예요. 앉아봐야 아는 뒷자리는 {ev.look.back}개예요.</p>
       <Plan look={ev.look} />
       <p className="small">시승하라는 문장에 함께 나온 말을 셌어요. 한 답이 여러 자리에 들어갈 수 있어요.</p>
       {source}
-      <h3>뒷자리를 말한 문장</h3>
-      <p>{day(read.said[0].week)}부터 {day(read.said.at(-1)!.week)}까지 {read.said.length}개예요. 그중 시승하며 앉아보거나 비교하라고 한 답은 {read.sit.length}개예요.</p>
-      {read.said.map((a) => <blockquote key={a.week}><p>&ldquo;{a.text}&rdquo;</p><footer>{a.model}, {day(a.week)} <a href={questionUrl(a.slug)}>{QUESTIONS[a.slug]} 질문</a></footer></blockquote>)}
+      {said}
       <h3>&lsquo;가족용&rsquo;이라고 물으면 달라요</h3>
       <ul className="said ratio"><Ratio name="가족용 SUV" slug={FAMILY} n={family.look.back} all={family.n} /><Ratio name="전기차" n={ev.look.back} all={ev.n} /></ul>
       <p>전기차를 물을 때도 뒷자리에 누가 타는지 함께 적어보세요.</p>
