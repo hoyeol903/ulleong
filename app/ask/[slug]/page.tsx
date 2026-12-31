@@ -4,7 +4,7 @@ import Ride from "../../../components/Ride";
 import Said from "../../../components/Said";
 import Source from "../../../components/Source";
 import { carOf } from "../../../lib/cars";
-import { QUESTIONS, TOPICS, type Say, type Topic } from "../../../lib/genrank";
+import { QUESTIONS, questionUrl, TOPICS, type Say, type Topic } from "../../../lib/genrank";
 import { meta } from "../../../lib/site";
 import { current, WEEKS } from "../../../lib/week";
 
@@ -26,7 +26,7 @@ export default async function AskPage({ params }: Props) {
   const { slug } = await params, name = QUESTIONS[slug]; if (!name) notFound();
   const facts = await current(), { n, say } = sum(slug), cars = facts.asks[slug].cars;
   return (
-    <Ride facts={facts} ask={slug} lead={<p className="lead">AI에게 &ldquo;{name}&rdquo;를 물은 답변 {n}개 중 멀미를 말한 답은 <b>{say.sick}개</b>였어요.</p>}>
+    <Ride facts={facts} ask={slug} lead={<p className="lead">AI에게 &ldquo;<a href={questionUrl(slug)}>{name}</a>&rdquo;를 물은 답변 {n}개 중 멀미를 말한 답은 <b>{say.sick}개</b>였어요.</p>}>
       <section><h2>AI가 {name}를 추천하며 한 말</h2><p>저장해둔 {WEEKS.length}주의 답변 {n}개에 들어 있던 말이에요.</p>
         <Said n={n} say={say} /><Source from={WEEKS[0].week} week={WEEKS.at(-1)!.week} slugs={[slug]} /></section>
       <section><h2>이번 주 답변에 나온 전기차</h2>

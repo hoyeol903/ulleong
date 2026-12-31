@@ -34,7 +34,7 @@ export const LOOK = {
 };
 export type Look = keyof typeof LOOK;
 /** n: 시승을 권한 답, look: 그 문장에 함께 나온 말, dry: 타지 않아도 아는 가격·충전·주행거리를 하나라도 말한 답 */
-export type Drive = { answers: number; n: number; dry: number; look: Record<Look, number> };
+export type Drive = { answers: number; n: number; dry: number; /** 회생제동을 낮춰보라는 답 */ lower: number; look: Record<Look, number> };
 export type Tally = { answers: number; say: Say; cars: Record<string, CarTally>; drive?: Drive };
 export type Week = { week: string; q: Record<string, Tally> };
 type Answer = { status?: string; response_text?: string | null };
@@ -42,16 +42,18 @@ type Answer = { status?: string; response_text?: string | null };
 /** API로 받은 답변에서 시승을 권한 답을 센다. 시승기, 시승 후기, 시승 예약은 뺀다.
  *  9주 답변을 읽고 나눈 표(data/testdrive.json)와 견주면 시승을 권한 답 수는 43개와 17개로 같다. 뒷자리는 말이 나오기만 해도 세므로 전기차가 3개로, 앉아보라고 한 2개보다 하나 많다 */
 const GO = /시승(?!기|·|\s*(후기|기록|차량|신청|예약))/;
+/** 멀미를 줄이는 방법인 "회생제동 낮추기"를 알려준 문장. 9주 답변에서 회생제동을 말한 문장 8개를 읽었고, 낮추라는 말은 없었다 */
+const LOWER = (t: string) => t.split(/\n|(?<=[.!?])\s/).some((s) => /회생\s*제동|원\s*페달|아이\s*페달/.test(s) && /낮추|낮춰|낮출|약하게|줄이|줄여|끄|해제/.test(s));
 export function driveOf(texts: string[]): Drive {
   const lines = texts.map((t) => t.replace(/https?:[^)\s]+/g, "").split(/\n|(?<=[.!?])\s|(?<=[.!?]\*\*)\s/).filter((s) => GO.test(s))).filter((l) => l.length);
   const has = (l: string[], k: Look) => l.some((s) => LOOK[k].test(s)), keys = Object.keys(LOOK) as Look[];
-  return { answers: texts.length, n: lines.length, dry: lines.filter((l) => has(l, "price") || has(l, "charge") || has(l, "range")).length, look: Object.fromEntries(keys.map((k) => [k, lines.filter((l) => has(l, k)).length])) as Record<Look, number> };
+  return { answers: texts.length, lower: texts.filter(LOWER).length, n: lines.length, dry: lines.filter((l) => has(l, "price") || has(l, "charge") || has(l, "range")).length, look: Object.fromEntries(keys.map((k) => [k, lines.filter((l) => has(l, k)).length])) as Record<Look, number> };
 }
-export const addDrive = (list: Drive[]): Drive => list.reduce((a, b) => ({ answers: a.answers + b.answers, n: a.n + b.n, dry: a.dry + b.dry, look: Object.fromEntries((Object.keys(LOOK) as Look[]).map((k) => [k, a.look[k] + b.look[k]])) as Record<Look, number> }), driveOf([]));
+export const addDrive = (list: Drive[]): Drive => list.reduce((a, b) => ({ answers: a.answers + b.answers, lower: a.lower + b.lower, n: a.n + b.n, dry: a.dry + b.dry, look: Object.fromEntries((Object.keys(LOOK) as Look[]).map((k) => [k, a.look[k] + b.look[k]])) as Record<Look, number> }), driveOf([]));
 /** 한 주의 답변을 전기차 질문 6개와 가족용 SUV 질문으로 나눠 더한다. 옛 규칙으로 저장한 주면 undefined */
 export const FAMILY = "suvs-families-ko";
 export function driveWeek(w: Week): { ev: Drive; family: Drive } | undefined {
-  const q = Object.entries(w.q); if (!q.length || q.some(([, t]) => !t.drive?.look)) return;
+  const q = Object.entries(w.q); if (!q.length || q.some(([, t]) => t.drive?.lower == null)) return;
   return { ev: addDrive(q.filter(([s]) => s !== FAMILY).map(([, t]) => t.drive!)), family: addDrive(q.filter(([s]) => s === FAMILY).map(([, t]) => t.drive!)) };
 }
 export function tally(texts: string[]): Tally {
@@ -67,7 +69,7 @@ export function tally(texts: string[]): Tally {
 export const total = (w: Week, key: "answers" | Topic) => Object.values(w.q).reduce((n, q) => n + (key === "answers" ? q.answers : q.say[key]), 0);
 
 /** 화면에 넘기는 한 주의 집계. 질문 7개를 합친 것과 질문마다 나온 차 */
-export type Facts = { week: string; stale: Stale; n: number; say: Say; cars: Record<string, CarTally>; asks: Record<string, { answers: number; cars: [string, number][] }>; /** 이번 주에 시승을 권한 답 */ drive?: { ev: Drive; family: Drive } };
+export type Facts = { week: string; stale: Stale; n: number; say: Say; cars: Record<string, CarTally>; asks: Record<string, { answers: number; cars: [string, number][] }>; /** 이번 주에 시승을 권한 답 */ drive?: { ev: Drive; family: Drive }; /** 저장한 주까지 모두 더한 것 */ all?: { answers: number; lower: number; from: string; to: string } };
 export type Stale = "" | "slow" | "limit" | "empty" | "fail";
 const add = (a: Record<string, number>, b: Record<string, number>) => { for (const k in b) a[k] = (a[k] ?? 0) + b[k]; };
 export function factsOf(w: Week, stale: Stale = ""): Facts {

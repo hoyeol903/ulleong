@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { causes, compare, perTen, toRun, type Mark, type Run } from "../lib/ride.ts";
+import { causes, compare, perTen, results, toRun, type Mark, type Run } from "../lib/ride.ts";
 import { LONG, Practice } from "../lib/practice.ts";
 import { feelLink, readFeel } from "../lib/feel.ts";
 import { addDrive, driveOf, driveWeek, factsOf, nextCars, tally, total } from "../lib/genrank.ts";
@@ -84,4 +84,16 @@ test("자동으로 센 시승 답변은 직접 읽은 9주 결과와 같다", as
   assert.deepEqual([sum("ev").n, sum("ev").look.back, sum("family").n, sum("family").look.back], [ev.all.length, ev.said.length, family.all.length, family.said.length]);
   assert.equal(ev.said.length, 3);
   const all = driveAll(factsOf(last)); assert.ok(all.ev.n >= 43 && all.weeks >= 9 && all.from === checked.from);
+});
+test("방법마다 그대로 달린 것과 비교해 가장 많이 준 방법을 고른다", () => {
+  const w = (n: number, way?: "as" | "change" | "sound", s = 600) => ({ ...run(n, s), way });
+  const r = results([w(6, "as"), w(4, "sound"), w(2, "change")]); assert.equal(r.best.way, "change"); assert.equal(r.best.info.name, "회생제동"); assert.deepEqual(r.left, []);
+  assert.equal(results([w(6), w(2)]).best.way, "change"); assert.deepEqual(results([w(6), w(2)]).left, ["sound"]); // 옛 기록
+  assert.equal(results([w(6, "as"), w(5, "sound")]).best, undefined);
+  const twice = results([w(6, "as"), w(2, "sound"), w(4, "sound")]); assert.equal(twice.best.y, 3); assert.equal(twice.best.times, 2);
+  assert.equal(results([w(6, "as", 60), w(1, "sound", 20)]).best, undefined); // 잰 시간이 너무 다르다
+});
+test("회생제동을 낮추라는 문장만 센다", () => {
+  assert.equal(driveOf(["회생제동을 한 단계 낮춰보세요.", "회생제동 때문에 멀미가 나요. 가격을 낮추세요.", "원페달이 편리해요"]).lower, 1);
+  assert.equal(weeks.filter((w) => w.week <= checked.to).reduce((n, w) => { const d = driveWeek(w as never)!; return n + d.ev.lower + d.family.lower; }, 0), checked.lower);
 });

@@ -8,6 +8,10 @@ export { day } from "./day.ts";
 const why = (e: unknown): Stale => (e instanceof Error && e.name === "TimeoutError" ? "slow" : e instanceof GenRankError && e.message === "LIMIT" ? "limit" : e instanceof GenRankError && e.message === "EMPTY" ? "empty" : "fail");
 /** API에서 최신 측정 주를 받는다. 못 받으면 저장해둔 주를 쓰고 이유를 stale로 알린다 */
 export async function current(): Promise<Facts> {
+  const f = await latest(), d = driveAll(f);
+  return { ...f, all: { answers: d.ev.answers + d.family.answers, lower: d.ev.lower + d.family.lower, from: d.from, to: d.to } };
+}
+async function latest(): Promise<Facts> {
   try {
     const [week] = await finishedWeeks(1);
     if (!week || week < LAST.week) return factsOf(LAST);
