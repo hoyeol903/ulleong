@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { causes, compare, perTen, results, toRun, type Mark, type Run } from "../lib/ride.ts";
 import { LONG, Practice } from "../lib/practice.ts";
 import { feelLink, readFeel } from "../lib/feel.ts";
-import { addDrive, driveOf, driveWeek, factsOf, nextCars, tally, total } from "../lib/genrank.ts";
+import { addDrive, driveOf, gapOf, driveWeek, factsOf, nextCars, tally, total } from "../lib/genrank.ts";
 import checked from "../data/checked.json" with { type: "json" };
 import { carNamed } from "../lib/cars.ts";
 import { ics } from "../lib/day.ts";
@@ -94,6 +94,12 @@ test("방법마다 그대로 달린 것과 비교해 가장 많이 준 방법을
   assert.equal(results([w(6, "as", 60), w(1, "sound", 20)]).best, undefined); // 잰 시간이 너무 다르다
 });
 test("회생제동을 낮추라는 문장만 센다", () => {
-  assert.equal(driveOf(["회생제동을 한 단계 낮춰보세요.", "회생제동 때문에 멀미가 나요. 가격을 낮추세요.", "원페달이 편리해요"]).lower, 1);
+  assert.equal(driveOf(["회생제동을 한 단계 낮춰보세요.", "회생제동 때문에 멀미가 나요. 가격을 낮추세요.", "원페달이 편리해요", "오른쪽 패들을 당겨보세요."]).lower, 2);
   assert.equal(weeks.filter((w) => w.week <= checked.to).reduce((n, w) => { const d = driveWeek(w as never)!; return n + d.ev.lower + d.family.lower; }, 0), checked.lower);
+});
+test("설명서를 확인한 차가 나온 답에서만 낮추는 법을 센다", async () => {
+  assert.deepEqual(gapOf(["EV3를 추천해요. 회생제동을 낮춰보세요.", "가족이 타기 좋은 EV9", "모델 Y는 패밀리카예요. 멀미는 시승하며 보세요.", "쏘렌토"]), { n: 2, lower: 1, family: 2, sick: 1 });
+  const { current } = await import("../lib/week.ts"), all = (await current()).all!, old = weeks.filter((w) => w.week <= checked.to).map((w) => factsOf(w as never).gap!);
+  assert.deepEqual((["n", "lower", "family", "sick"] as const).map((k) => old.reduce((n, g) => n + g[k], 0)), [327, 0, 371, 5]); // 원문에서 따로 센 값
+  assert.ok(all.gap.n >= 327 && all.cars.ev3.n >= 200 && all.cars.ev3.n <= all.gap.n && all.gap.from === checked.from);
 });

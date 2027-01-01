@@ -26,7 +26,9 @@ export const TOPICS = {
 export type Topic = keyof typeof TOPICS;
 export type Say = Record<Topic, number>;
 /** 답변 n개에 들어 있던 말(say)과, 같은 답변에 함께 나온 차(with) */
-export type CarTally = { n: number; say: Say; with: Record<string, number> };
+export type CarTally = { n: number; say: Say; with: Record<string, number>; /** 그중 회생제동 낮추는 법을 알려준 답 */ lower: number };
+/** 답변과 제조사 설명서를 맞댄 것. n: 설명서에서 낮추는 법을 확인한 차가 나온 답, lower: 그중 그 방법을 알려준 답, family: 가족이 탈 차를 말한 답, sick: 그중 멀미를 말한 답 */
+export type Gap = { n: number; lower: number; family: number; sick: number };
 /** 시승을 권한 문장에 함께 나온 말. 차의 어느 자리에서 확인하는 것인지에 맞춰 그림에 놓는다 */
 export const LOOK = {
   view: /시야|주차(?!장)|골목/, wheel: /조작|터치|버튼|소프트웨어|(주행|운전)\s*감각/, ride: /승차감/, regen: /회생\s*제동|멀미/, cargo: /트렁크|짐/,
@@ -35,15 +37,21 @@ export const LOOK = {
 export type Look = keyof typeof LOOK;
 /** n: 시승을 권한 답, look: 그 문장에 함께 나온 말, dry: 타지 않아도 아는 가격·충전·주행거리를 하나라도 말한 답 */
 export type Drive = { answers: number; n: number; dry: number; /** 회생제동을 낮춰보라는 답 */ lower: number; look: Record<Look, number> };
-export type Tally = { answers: number; say: Say; cars: Record<string, CarTally>; drive?: Drive };
+export type Tally = { answers: number; say: Say; cars: Record<string, CarTally>; drive?: Drive; gap?: Gap };
 export type Week = { week: string; q: Record<string, Tally> };
 type Answer = { status?: string; response_text?: string | null };
 
 /** API로 받은 답변에서 시승을 권한 답을 센다. 시승기, 시승 후기, 시승 예약은 뺀다.
  *  9주 답변을 읽고 나눈 표(data/testdrive.json)와 견주면 시승을 권한 답 수는 43개와 17개로 같다. 뒷자리는 말이 나오기만 해도 세므로 전기차가 3개로, 앉아보라고 한 2개보다 하나 많다 */
 const GO = /시승(?!기|·|\s*(후기|기록|차량|신청|예약))/;
-/** 멀미를 줄이는 방법인 "회생제동 낮추기"를 알려준 문장. 9주 답변에서 회생제동을 말한 문장 8개를 읽었고, 낮추라는 말은 없었다 */
-const LOWER = (t: string) => t.split(/\n|(?<=[.!?])\s/).some((s) => /회생\s*제동|원\s*페달|아이\s*페달/.test(s) && /낮추|낮춰|낮출|약하게|줄이|줄여|끄|해제/.test(s));
+/** 멀미를 줄이는 방법인 "회생제동 낮추기"를 알려준 문장. 낮추는 손잡이인 패들을 당기라는 말도 센다. 9주 답변에서 회생제동을 말한 문장 8개를 읽었고, 낮추라는 말과 "패들"이란 낱말은 없었다 */
+const LOWER = (t: string) => t.split(/\n|(?<=[.!?])\s/).some((s) => /회생\s*제동|원\s*페달|아이\s*페달|패들/.test(s) && /낮추|낮춰|낮출|약하게|줄이|줄여|끄|해제|당기|당겨/.test(s));
+export const NO_GAP: Gap = { n: 0, lower: 0, family: 0, sick: 0 };
+const MANUAL = CARS.filter((c) => c.manual), FAMILY_SAID = /가족|패밀리/;
+export function gapOf(texts: string[]): Gap {
+  const mine = texts.filter((t) => MANUAL.some((c) => c.find.test(t))), family = texts.filter((t) => FAMILY_SAID.test(t));
+  return { n: mine.length, lower: mine.filter(LOWER).length, family: family.length, sick: family.filter((t) => SICK.test(t)).length };
+}
 export function driveOf(texts: string[]): Drive {
   const lines = texts.map((t) => t.replace(/https?:[^)\s]+/g, "").split(/\n|(?<=[.!?])\s|(?<=[.!?]\*\*)\s/).filter((s) => GO.test(s))).filter((l) => l.length);
   const has = (l: string[], k: Look) => l.some((s) => LOOK[k].test(s)), keys = Object.keys(LOOK) as Look[];
@@ -62,24 +70,28 @@ export function tally(texts: string[]): Tally {
   for (const c of CARS) {
     const mine = texts.filter((t) => c.find.test(t)); if (!mine.length) continue;
     const others = CARS.filter((o) => o !== c).map((o) => [o.id, mine.filter((t) => o.find.test(t)).length] as const).filter(([, n]) => n);
-    cars[c.id] = { n: mine.length, say: say(mine), with: Object.fromEntries(others) };
+    cars[c.id] = { n: mine.length, say: say(mine), with: Object.fromEntries(others), lower: mine.filter(LOWER).length };
   }
-  return { answers: texts.length, say: say(texts), cars, drive: driveOf(texts) };
+  return { answers: texts.length, say: say(texts), cars, drive: driveOf(texts), gap: gapOf(texts) };
 }
 export const total = (w: Week, key: "answers" | Topic) => Object.values(w.q).reduce((n, q) => n + (key === "answers" ? q.answers : q.say[key]), 0);
 
 /** 화면에 넘기는 한 주의 집계. 질문 7개를 합친 것과 질문마다 나온 차 */
-export type Facts = { week: string; stale: Stale; n: number; say: Say; cars: Record<string, CarTally>; asks: Record<string, { answers: number; cars: [string, number][] }>; /** 이번 주에 시승을 권한 답 */ drive?: { ev: Drive; family: Drive }; /** 저장한 주까지 모두 더한 것 */ all?: { answers: number; lower: number; from: string; to: string } };
+export type Facts = { week: string; stale: Stale; n: number; say: Say; cars: Record<string, CarTally>; asks: Record<string, { answers: number; cars: [string, number][] }>; /** 이번 주에 시승을 권한 답 */ drive?: { ev: Drive; family: Drive }; /** 옛 규칙으로 저장한 주면 없다 */ gap?: Gap; /** 저장한 주까지 모두 더한 것 */ all?: { answers: number; lower: number; from: string; to: string; gap: Gap & { weeks: number; from: string; to: string }; cars: Record<string, Count> } };
+/** 차 하나를 모든 주에서 더한 것. ride: 승차감을 말한 답 */
+export type Count = { n: number; lower: number; ride: number; sick: number };
 export type Stale = "" | "slow" | "limit" | "empty" | "fail";
-const add = (a: Record<string, number>, b: Record<string, number>) => { for (const k in b) a[k] = (a[k] ?? 0) + b[k]; };
+export const add = <T extends Record<string, number>>(a: T, b: T) => { for (const k in b) a[k] = ((a[k] ?? 0) + b[k]) as T[typeof k]; };
 export function factsOf(w: Week, stale: Stale = ""): Facts {
-  const f: Facts = { week: w.week, stale, n: 0, say: {} as Say, cars: {}, asks: {} };
+  const f: Facts = { week: w.week, stale, n: 0, say: {} as Say, cars: {}, asks: {}};
   for (const [slug, t] of Object.entries(w.q)) {
     f.n += t.answers; add(f.say, t.say);
     f.asks[slug] = { answers: t.answers, cars: Object.entries(t.cars).map(([id, c]): [string, number] => [id, c.n]).sort((a, b) => b[1] - a[1]) };
-    for (const [id, c] of Object.entries(t.cars)) { const to = (f.cars[id] ??= { n: 0, say: {} as Say, with: {} }); to.n += c.n; add(to.say, c.say); add(to.with, c.with); }
+    for (const [id, c] of Object.entries(t.cars)) { const to = (f.cars[id] ??= { n: 0, say: {} as Say, with: {}, lower: 0 }); to.n += c.n; to.lower += c.lower; add(to.say, c.say); add(to.with, c.with); }
   }
   f.drive = driveWeek(w);
+  const gaps = Object.values(w.q).map((t) => t.gap);
+  if (gaps.every((g) => !!g)) { f.gap = { ...NO_GAP }; for (const g of gaps) add(f.gap, g); }
   return f;
 }
 /** 다음에 타볼 차: AI가 같은 답변에서 함께 말한 횟수가 많은 순서. 이미 잰 차는 뺀다 */

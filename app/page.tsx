@@ -11,8 +11,8 @@ import { current, day, driveAll } from "../lib/week";
 
 export const revalidate = 21600;
 export async function generateMetadata() {
-  const { ev } = driveAll(await current());
-  return meta("/", "울렁 - 내 차에서 덜 울렁이는 법 찾기", `뒷자리에서 울렁일 때마다 눌러, 회생제동 낮추기와 소리 1분 중 내 차에서 맞는 방법을 찾아요. 전기차를 시승하라는 AI 답변 ${ev.n}개 중 뒷자리도 말한 답은 ${ev.look.back}개였어요.`);
+  const f = await current(), { ev } = driveAll(f), { gap } = f.all!;
+  return meta("/", "울렁 - 내 차에서 덜 울렁이는 법 찾기", `뒷자리에서 울렁일 때마다 눌러, 회생제동 낮추기와 소리 1분 중 내 차에서 맞는 방법을 찾아요. 현대·기아 전기차 7종이 나온 AI 답변 ${gap.n}개 중 회생제동 낮추는 법을 알려준 답은 ${gap.lower}개, 전기차를 시승하라는 AI 답변 ${ev.n}개 중 뒷자리도 말한 답은 ${ev.look.back}개였어요.`);
 }
 
 export default async function Home() {

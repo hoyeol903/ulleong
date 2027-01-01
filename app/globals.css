@@ -1,5 +1,5 @@
 /* 울렁의 화면 기준
-   색    차 안처럼 짙은 녹색(ink)과 회녹색(seat). 연두색(sick)은 울렁 버튼, 울렁인 횟수, 채워진 칸, 켜진 소리, 답변 속 "멀미"에만 쓴다
+   색    차 안처럼 짙은 녹색(ink)과 회녹색(seat). 연두색(sick)은 울렁 버튼, 당길 패들, 울렁인 횟수, 채워진 칸, 켜진 소리, 답변 속 "멀미"에만 쓴다
    글자  여섯 단계만 쓴다. 제목과 숫자는 Gasoek One, 읽는 글은 IBM Plex Sans KR 16px부터
    모양  둥근 모서리와 그림자는 쓰지 않는다. 점선은 언제나 빈칸, 실선은 채운 칸이다
    순서  누르기 → 방법 바꿔 비교하기 → AI가 빠뜨린 것 → 이번 주 차 고르기. 버튼과 따로 놓인 링크는 높이 44px 이상(문장 속 링크는 글줄 높이) */
@@ -113,3 +113,10 @@ h2.sign { font-family:var(--font-sign),sans-serif; font-weight:400; font-size:va
 .sound { display:flex; flex-direction:column; min-height:100svh; background:var(--ink); color:var(--bag); } .sound svg { display:block; width:calc(100% + 32px); margin:6px -16px 0; } .sound path { fill:none; stroke:var(--mid); stroke-width:6; } .sound .on path { stroke:var(--sick); } .sound .sec { margin:4px 0 12px; font:400 88px/1.2 var(--font-sign),sans-serif; text-align:center; } .sound ul { margin:4px 0 12px; padding-left:1.2em; } .sound li { margin:6px 0; } .sound .end { margin-top:auto; } .sound .go { background:var(--bag); color:var(--ink); } .sound :focus-visible { outline-color:var(--bag); }
 body:has(.sound) .site { display:none; }
 .steps a { display:inline-block; padding:10px 0; }
+
+/* AI가 말하지 않은 손잡이. 운전대 그림 전체가 버튼이고, 눌러야 할 패들만 연두색이다 */
+.wheel { display:block; width:calc(100% + 32px); margin:16px -16px 0; padding:0; background:var(--ink); touch-action:manipulation; } .wheel svg { display:block; width:100%; } .wheel text { font-size:18px; font-weight:600; fill:var(--bag); }
+.pull { transform-box:fill-box; transform-origin:0 50%; transition:transform .12s; } .wheel:active .pull { transform:scale(1.16); } .tip .wheel { margin-bottom:14px; }
+.tell li { grid-template-columns:8.4em 1fr 3.4em; } a.tall { display:inline-block; padding:10px 0; }
+@media (prefers-reduced-motion:reduce) { .pull { transition:none; } }
+.unsaid { margin-top:14px; padding-top:12px; border-top:2px dashed var(--ink); } .unsaid a { display:block; }

@@ -4,6 +4,7 @@ import Said from "../../components/Said";
 import Source from "../../components/Source";
 import Told, { BMW } from "../../components/Told";
 import checked from "../../data/checked.json";
+import { CARS } from "../../lib/cars";
 import { questionUrl, total } from "../../lib/genrank";
 import { meta } from "../../lib/site";
 import { ev, family } from "../../lib/testdrive";
@@ -15,12 +16,16 @@ export async function generateMetadata() {
 }
 export const revalidate = 21600;
 export default async function Finding() {
-  const drive = driveAll(await current());
+  const facts = await current(), drive = driveAll(facts), { gap, cars } = facts.all!;
   return (
     <main className="page">
       <h1>시승하라는 답 {drive.ev.n}개,<br />뒷자리도 말한 답 {drive.ev.look.back}개</h1>
       <BackSeat drive={drive} />
       <Link className="go" href="/">뒷자리에서 재보기</Link>
+      <section><h2 className="sign">설명서에는 있고,<br />AI 답변에는 없는 것</h2><p>회생제동을 낮추는 법을 설명서에서 확인한 차는 {CARS.filter((c) => c.manual).length}종이에요. 그중 하나라도 나온 답 {gap.n}개에서, 회생제동을 낮추거나 패들을 당기라고 알려준 답은 {gap.lower}개였어요.</p>
+        <table><thead><tr><th>설명서를 확인한 차</th><th>이름이 나온 답</th><th>알려준 답</th></tr></thead><tbody>{CARS.filter((c) => c.manual && cars[c.id]).sort((a, b) => cars[b.id].n - cars[a.id].n).map((c) => <tr key={c.id}><td><a className="tall" href={c.manual!.url}>{c.name} 설명서</a></td><td>{cars[c.id].n}개</td><td>{cars[c.id].lower}개</td></tr>)}</tbody></table>
+        <p>가족이나 패밀리카를 말한 답 {gap.family}개 중 멀미도 말한 답은 {gap.sick}개예요.</p>
+        <p className="small">한 답에 여러 차가 나오면 차마다 한 번씩 세서, 표를 더하면 {gap.n}개보다 많아요.</p><Source from={gap.from} week={gap.to} /></section>
       <section><h2 className="sign">멀미가 걱정이라면,<br />AI의 답은 BMW</h2><Told /><Source from={checked.from} week={checked.to} /></section>
       <section><h2>멀미 대신 말한 것</h2><p>답변 {checked.answers}개에 들어 있던 말이에요.</p>
         <Said n={checked.answers} say={checked.say} /><Source from={checked.from} week={checked.to} /></section>

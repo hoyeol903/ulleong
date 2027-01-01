@@ -11,6 +11,7 @@ import { feelLink } from "../lib/feel";
 import { causes, CHANGE, NAME, perTen, results, SOUND, topOf, toRun, type Kind, type Mark, type Run, type Trip, type Way } from "../lib/ride";
 import { loadTrips, removeTrip, saveTrip } from "../lib/trips";
 import DataNotice from "./DataNotice";
+import Paddle, { Wheel } from "./Paddle";
 import Said from "./Said";
 import Seat from "./Seat";
 import Sound from "./Sound";
@@ -124,6 +125,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
   const read = useMemo(() => (
     <div className="read">
       <DataNotice stale={facts.stale} week={facts.week} />
+      {facts.all && !asked && <Paddle all={facts.all} start={carNamed(first ?? "")?.id} onRide={(name) => { setCar(name); show("ways"); }} />}
       {lead}
       <Table facts={facts} ask={ask} trips={trips} onAsk={setAsk} onRide={(name) => { setCar(name); show("ways"); }} onOpen={open} />
       {trips.length > 0 && <section className="mine"><h2>내가 재본 차</h2><ul>{trips.map((t) => (
@@ -157,13 +159,13 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
   if (step === "sound") return <Sound go={trip && !trip.practice ? "출발" : "돌아가기"} note={note} onClose={() => show(!trip ? "ways" : trip.runs.length > 1 ? "card" : "result")} onDone={() => (trip && !trip.practice ? real(trip, "sound") : show(!trip ? "ways" : trip.runs.length > 1 ? "card" : "result"))} />;
 
   if (step === "ways") {
-    const mine = carNamed(car), all = facts.all;
+    const mine = carNamed(car), all = facts.all, told = mine && all?.cars[mine.id];
     return (
       <main className="page">
         <h1>{mine?.name ?? "내 차"}에서<br />해볼 방법 2가지</h1>
         <label className="field">타는 차<select value={mine?.id ?? ""} onChange={(e) => setCar(carOf(e.target.value)?.name ?? "")}><option value="">목록에 없는 차</option>{CARS.map((c) => <option key={c.id} value={c.id}>{c.maker} {c.name}</option>)}</select></label>
-        {all && <><div className="hole gap"><span>차 추천 답변 {all.answers}개 중<br />회생제동을 낮춰보라는 답</span><b>{all.lower}개</b></div>
-          <p>AI가 빠뜨린 방법을 설명서와 논문에서 찾았어요. 같은 길을 방법만 바꿔 달려보세요.</p><Source from={all.from} week={all.to} /></>}
+        {all && <><div className="hole gap"><span>{told ? `${mine.name} 이름이 나온 답 ${told.n}개 중` : `차 추천 답변 ${all.answers}개 중`}<br />회생제동을 낮춰보라는 답</span><b>{told ? told.lower : all.lower}개</b></div>
+          <p>AI가 빠뜨린 방법을 설명서와 논문에서 찾았어요. 같은 길을 방법만 바꿔 달려보세요.</p><Source from={told ? all.gap.from : all.from} week={told ? all.gap.to : all.to} /></>}
         <ol className="way">
           <li><h2>그대로 달리기</h2><p>평소처럼 달려서 기준을 만들어요.</p></li>
           <li><h2>회생제동 한 단계 낮추기</h2>{mine?.manual ? <p>운전자가 오른쪽 패들을 짧게 한 번 당겨요. {mine.manual.hold}<br /><a href={mine.manual.url}>{mine.maker} {mine.name} {mine.manual.year}년형 설명서</a></p>
@@ -196,7 +198,7 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
 
   if (step === "result" && trip) {
     // 연습 주행이면 고른 질문에 AI가 가장 많이 추천한 차를 이어 붙인다
-    const pick = (facts.asks[ask].cars[0] ?? nextCars(facts, undefined, [], 1)[0])?.[0], run = trip.runs[0], n = run.marks.length, list = causes(run), top = topOf(run), k = list[0]?.[1] ?? 0, known = trip.practice ? carOf(pick) : carNamed(trip.car);
+    const pick = (facts.asks[ask].cars[0] ?? nextCars(facts, undefined, [], 1)[0])?.[0], run = trip.runs[0], n = run.marks.length, list = causes(run), top = topOf(run), k = list[0]?.[1] ?? 0, known = trip.practice ? carOf(pick) : carNamed(trip.car), told = known && facts.all?.cars[known.id];
     const feel = feelLink(trip.car, run, trip.practice), said = known && facts.cars[known.id], from = said ?? facts;
     return (
       <main className="page">
@@ -205,6 +207,8 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
         <Strip line={run.line} marks={run.marks} to={run.seconds} />
         {n > 0 && <ul className="ways">{list.map(([kind, c]) => <li key={kind}><span>{NAME[kind]}</span><span>{c}번</span><Dots n={c} /></li>)}{run.marks.some((m) => !m.before) && <li><span>큰 움직임 없음</span><span>{run.marks.filter((m) => !m.before).length}번</span></li>}</ul>}
         {top === "brake" ? <div className="tip"><p><b>가속 페달에서 발만 떼도 차가 줄어드는 게 회생제동이에요.</b> 전기차는 이 세기를 낮출 수 있어요.</p>
+          {known?.manual && <Wheel label="오른쪽 패들을 당겨 회생제동을 낮추고 다시 달리기" onPull={() => again(trip, "change")} />}
+          {known && told && <p><b>{known.name} 이름이 나온 답 {told.n}개 중 이 방법을 알려준 답은 {told.lower}개였어요.</b></p>}
           {known?.manual ? <p>{trip.practice ? `AI가 많이 추천한 ${known.name}의 경우,` : `${known.name}:`} 운전자가 오른쪽 패들을 짧게 한 번 당기면 한 단계 내려가요. {known.manual.hold}<br /><a href={known.manual.url}>{known.maker} 설명서 보기</a></p> : <p>이 차의 방법은 확인하지 못했어요. 시승 직원에게 &ldquo;회생제동을 한 단계 낮춰주세요&rdquo;라고 말해보세요.</p>}</div>
           : <p className="tip">{n ? "운전하는 분께 부탁하고 같은 길을 다시 달려 비교해보세요." : "멀미는 늦게 오기도 해요. 더 오래 달려보면 확실해져요."}</p>}
         <p className="alert" role="alert">{note}</p>
@@ -229,25 +233,28 @@ export default function Ride({ facts, first, ask: asked, lead, children }: { fac
   if (step === "card" && trip && trip.runs[1]) {
     const { as, change, tried, best, left } = results(trip.runs), c = best ?? tried.at(-1)!, rate = tried.some((r) => r.perTen), apart = c.result === "apart";
     const count = (r: Run) => (rate ? perTen(r) : null), said = (r: Run) => { const n = count(r); return n != null ? `10분에 ${n}번` : `${apart || rate ? `${minutes(r.seconds)} 동안 ` : ""}${r.marks.length}번`; };
-    const ask = best ? best.info.ask : apart ? "비슷한 시간 동안\n다시 달려주세요" : c.result === "same" ? "바꿔도\n비슷했어요" : "이 방법은\n안 맞았어요";
-    const text = `[울렁] ${trip.car} 뒷자리에서 울렁인 횟수: 그대로 ${said(as)}, ${tried.map((r) => `${r.info.name} ${said(r.run)}`).join(", ")}. ${ask.replace("\n", " ")}${trip.practice ? " (연습 주행)" : ""}`;
+    const shown = trip.practice ? carOf((facts.asks[ask].cars[0] ?? [])[0]) : carNamed(trip.car), told = best?.way === "change" && topOf(as) === "brake" && shown && facts.all?.cars[shown.id];
+    const want = best ? best.info.ask : apart ? "비슷한 시간 동안\n다시 달려주세요" : c.result === "same" ? "바꿔도\n비슷했어요" : "이 방법은\n안 맞았어요";
+    const text = `[울렁] ${trip.car} 뒷자리에서 울렁인 횟수: 그대로 ${said(as)}, ${tried.map((r) => `${r.info.name} ${said(r.run)}`).join(", ")}. ${want.replace("\n", " ")}${told && !told.lower ? ` ${shown!.name} 이름이 나온 AI 답변 ${told.n}개에는 없던 방법이에요.` : ""}${trip.practice ? " (연습 주행)" : ""}`;
     const mine = trip.practice ? undefined : carNamed(trip.car), [near] = nextCars(facts, mine?.id, trips.flatMap((t) => carNamed(t.car)?.id ?? [])), next = near && carOf(near[0])!;
     const feel = feelLink(trip.car, trip.runs[0], trip.practice), name = trip.practice ? "연습 주행" : mine?.name ?? "이 차", soft = tried.find((r) => r.way === "change");
     const asks = near ? Object.keys(facts.asks).filter((s) => facts.asks[s].cars.some(([id]) => id === near[0])) : undefined;
     return (
       <main className="page">
         <h1>{best ? <>{name}에서는<br />이게 맞았어요</> : apart ? <>잰 시간이 달라서<br />비교하기 일러요</> : c.result === "same" ? <>바꿔도<br />거의 그대로였어요</> : <>바꿨는데<br />더 울렁였어요</>}</h1>
-        <section className="bag"><p className="to">운전하는 분께</p><h2>{ask.split("\n").map((s) => <span key={s}>{s}</span>)}</h2>
+        <section className="bag"><p className="to">운전하는 분께</p><h2>{want.split("\n").map((s) => <span key={s}>{s}</span>)}</h2>
           <p>{trip.car} 뒷자리에서 같은 길을 {trip.runs.length}번 달렸어요.</p>
           <dl><dt>그대로</dt><dd>{said(as)} <Dots n={Math.round(count(as) ?? as.marks.length)} /></dd>
             {tried.map((r) => <Fragment key={r.way}><dt>{r.info.name}</dt><dd>{said(r.run)} <Dots n={Math.round(count(r.run) ?? r.run.marks.length)} /></dd></Fragment>)}
             {left.map((w) => <Fragment key={w}><dt>{w === "sound" ? SOUND.name : change.name}</dt><dd><span className="empty">{trip.practice ? "실제 차에서 재요" : "아직 안 재봤어요"}</span></dd></Fragment>)}</dl>
           {topOf(as) === "brake" && soft && soft.softer !== null && <p>{soft.softer >= 10 ? `회생제동을 바꾼 주행에서는 차가 줄어드는 세기도 ${soft.softer}% 약해졌어요.` : "차가 줄어드는 세기는 거의 그대로였어요. 설정이 바뀌었는지 확인해보세요."}</p>}
+          {told && <p className="unsaid"><b>{shown!.name} 이름이 나온 AI 답변 {told.n}개 중<br />이 방법을 알려준 답 {told.lower}개</b><a className="tall" href="#unsaid">어디서 센 숫자인가요?</a></p>}
           {!trip.practice && c.times < 2 && <p className="small">한 번씩 잰 결과라 우연일 수 있어요. 한 번 더 재면 더 믿을 수 있어요.</p>}</section>
         <button type="button" className="go" onClick={() => send(text, feel)}>운전자에게 보내기</button><p className="alert" role="status">{sent || note}</p>
         {left.map((w) => <button key={w} type="button" className="go line" onClick={() => again(trip, w)}>{w === "sound" ? (trip.practice ? "소리 1분 들어보기" : SOUND.go) : change.go}</button>)}
         {!trip.practice && <button type="button" className="go line" onClick={() => again(trip, c.way)}>{c.info.name}, 한 번 더 재서 확인하기</button>}
         {feel && <a className="plain" href={feel} target="_blank">운전자가 받을 화면 보기</a>}
+        {told && <section id="unsaid"><h2>AI 답변에서 센 방법</h2><p>{shown!.name}의 이름이 나온 답에서 회생제동을 낮추거나 패들을 당기라는 문장을 셌어요. {shown!.manual && <a className="tall" href={shown!.manual.url}>{shown!.name} 설명서에는 있는 방법</a>}</p><Source from={facts.all!.gap.from} week={facts.all!.gap.to} /></section>}
         {next && <section><h2 className="sign">다음 차도<br />처방을 찾아볼까요</h2>
           <p>{mine ? `${mine.name} 이름이 나온 답변에서 가장 많이 함께 나온 차는` : "이번 주 AI 답변에 가장 많이 나온 전기차는"} {next.name}예요. 답변 {near[1]}개에 나왔어요. {next.manual ? next.manual.hold : "회생제동 낮추는 방법은 설명서에서 확인하지 못했어요."}</p>
           <button type="button" className="cell fill" onClick={() => { setCar(next.name); show("ways"); }}><span>{next.name} 내 처방</span><b className="do">방법 보고 재서 채우기</b></button>
